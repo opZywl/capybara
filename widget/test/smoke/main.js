@@ -91,8 +91,10 @@ const FAKE_AQUECIMENTO = {
   ],
 }
 let estadoSwap = FAKE_STATE
+const respostaDe = {}
 ipcMain.handle('swap-action', (_e, action, payload) => {
   swapCalls.push({ action, payload })
+  if (respostaDe[action]) return respostaDe[action]
   if (action === 'renew-state') return { ok: true, aquecimento: FAKE_AQUECIMENTO }
   if (String(action).startsWith('renew-')) {
     return { ok: true, message: '1 aquecida - 1 ja quente', aquecimento: FAKE_AQUECIMENTO, state: estadoSwap }
@@ -1407,6 +1409,26 @@ app.whenReady().then(async () => {
   win.webContents.send('accounts', null)
   check('com as contas desligadas, o convite leva pras configuracoes', (await waitFor(async () => /desligadas/.test(await texto('limits-vazio-tit')))) && (await js(`document.getElementById('limits-ajuda').click(); document.body.classList.contains('settings-open')`)))
   await js(`document.getElementById('set-cancel').click(); currentConfig = window.cfgAntes; true`)
+  await js(`openSwap(null, 'add')`)
+  await waitFor(() => js(`!swapBusy`))
+  const campos = (...ids) => js(`${JSON.stringify(ids)}.map((id) => document.getElementById(id).value).join('|')`)
+  const enviaAdd = async (acao, botao, valores) => {
+    for (const [id, valor] of Object.entries(valores)) await js(`document.getElementById('${id}').value = '${valor}'`)
+    await js(`document.getElementById('${botao}').click()`)
+    await waitFor(async () => /./.test(await texto('sw-log')) && (await js(`!swapBusy`)))
+    return campos(...Object.keys(valores))
+  }
+  respostaDe.add = { ok: false, message: 'o slot 1 já é da conta zywl; nada foi adicionado. Escolha outro ou deixe em branco' }
+  const recusado = await enviaAdd('add', 'sw-add', { 'sw-add-alias': 'nova', 'sw-add-slot': '1' })
+  check(
+    'slot com dono: o aviso aparece em vermelho e o que a pessoa digitou continua la',
+    recusado === 'nova|1' && /nada foi adicionado/.test(await texto('sw-log')) && (await js(`document.getElementById('sw-log').classList.contains('bad')`)),
+    `${recusado} / ${await texto('sw-log')}`,
+  )
+  delete respostaDe.add
+  const aceito = await enviaAdd('add', 'sw-add', { 'sw-add-alias': 'nova', 'sw-add-slot': '3' })
+  check('conta guardada: os campos ficam limpos pra proxima', aceito === '|', aceito)
+  await js(`document.getElementById('sw-close').click()`)
   const semNinguem = { ...CONTAS, activeNumber: null, foraDaLista: false, accounts: CONTAS.accounts.map((c) => ({ ...c, active: false })) }
   win.webContents.send('real-usage', null)
   win.webContents.send('accounts', semNinguem)

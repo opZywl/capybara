@@ -189,6 +189,30 @@ async function recusa(nome, acao, payload) {
 
   await esperado('adicionar conta logada', 'add', { alias: 'nova', slot: 3 }, ['add', '--alias', 'nova', '--slot', '3'])
   await esperado('adicionar sem opcoes', 'add', {}, ['add'])
+
+  const responde = async (acao, payload, resposta) => {
+    respostas = [resposta]
+    const v = await argv(acao, payload)
+    respostas = []
+    return v.r
+  }
+  const diz = async (nome, acao, payload, resposta, ok, texto) => {
+    const r = await responde(acao, payload, resposta)
+    check(nome, r.ok === ok && texto.test(r.message), `${r.ok} ${r.message}`)
+  }
+  const AVISO = "Notice: could not verify that the stored credential belongs to contato@lucas-lima.dev (the identity lookup did not resolve). Registering anyway; re-run where the check can complete to confirm.\n"
+  await diz('conta nova: diz em que slot ela entrou', 'add', {}, { stdout: `${AVISO}Added Account 2: contato@lucas-lima.dev [lucas]` }, true, /^conta 2 \(contato\) guardada$/)
+  await diz('conta que ja estava guardada: diz que so o login foi atualizado', 'add', {}, { stdout: `${AVISO}Updated credentials for Account 2 (contato@lucas-lima.dev [lucas]).` }, true, /^conta 2 \(contato\) já estava guardada; o login dela foi atualizado$/)
+  await diz('conta que ja estava guardada em outro slot: diz de onde ela saiu', 'add', { slot: 2 }, { stdout: `${AVISO}Moved from slot 7 \u2192 2\nAdded Account 2: contato@lucas-lima.dev [lucas]` }, true, /^conta 2 \(contato\) guardada; ela saiu do slot 7$/)
+  const OCUPADO = { stdout: 'Slot 1 already occupied\nzywl@lucas-lima.dev [zywl]\nOverwrite slot 1? [y/N] Cancelled' }
+  await diz('slot com dono: nada foi adicionado, e a tela diz de quem ele e', 'add', { slot: 1 }, OCUPADO, false, /^o slot 1 já é da conta zywl; nada foi adicionado/)
+  await diz('token em slot com dono tambem', 'add-token', { token: 'sk-ant-abc', slot: 1 }, OCUPADO, false, /^o slot 1 já é da conta zywl; nada foi adicionado/)
+  await diz('pergunta cancelada sem dizer o slot tambem nao vira sucesso', 'add', {}, { stdout: 'Cancelled' }, false, /nada foi adicionado/)
+  await diz('ninguem logado: manda fazer o login antes', 'add', {}, { ok: false, code: 1, stdout: '', stderr: 'Error: No active Claude account found. Please log in first.' }, false, /\/login/)
+  await diz('mover pra um slot vazio', 'move', { id: 2, slot: 5 }, { stdout: 'Moved contato@lucas-lima.dev to slot 5' }, true, /^conta 2 \(contato\) movida para o slot 5$/)
+  await diz('mover pra um slot com dono: as duas trocam de lugar, e a tela conta', 'move', { id: 2, slot: 1 }, { stdout: 'Swapped Account 2 and Account 1:\n  1: contato@lucas-lima.dev\n  2: zywl@lucas-lima.dev' }, true, /slot 1 já era da conta zywl.*trocaram/)
+  await diz('mover pro slot em que ela ja esta', 'move', { id: 2, slot: 2 }, { stdout: 'Already in slot 2: contato@lucas-lima.dev' }, true, /^conta 2 \(contato\) já está no slot 2$/)
+  await diz('apelido de outra conta: diz de quem', 'add', { alias: 'zywl' }, { ok: false, code: 1, stdout: '', stderr: "Error: Alias 'zywl' is already used by account 1" }, false, /^o apelido zywl já é da conta 1 \(zywl\); nada foi adicionado/)
   await esperado(
     'registrar token',
     'add-token',

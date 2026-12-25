@@ -2151,9 +2151,10 @@ el('sw-once').addEventListener('click', () => swapCall('auto-once'))
 el('sw-dry').addEventListener('click', () => swapCall('auto-dry'))
 el('sw-token-status').addEventListener('click', () => swapCall('token-status'))
 el('sw-upgrade').addEventListener('click', () => swapCall('upgrade'))
-el('sw-add').addEventListener('click', () =>
-  swapCall('add', { alias: el('sw-add-alias').value.trim(), slot: el('sw-add-slot').value.trim() }),
-)
+el('sw-add').addEventListener('click', async () => {
+  const r = await swapCall('add', { alias: el('sw-add-alias').value.trim(), slot: el('sw-add-slot').value.trim() })
+  if (r && r.ok) for (const id of ['sw-add-alias', 'sw-add-slot']) el(id).value = ''
+})
 el('sw-add-token').addEventListener('click', async () => {
   const token = el('sw-token').value.trim()
   if (!token) return swapLog('cole o setup-token ou a API key primeiro', true)

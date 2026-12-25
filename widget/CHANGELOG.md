@@ -6,6 +6,15 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: adicionar conta em um slot que já tem dono
+
+- A tela dizia "conta adicionada" mesmo quando nada tinha sido adicionado. Agora
+  ela diz de quem é o slot, em vermelho, e mantém o que você digitou. O mesmo
+  vale para o token.
+- Também diz quando a conta já estava guardada e só o login foi atualizado,
+  quando o apelido é de outra conta e quando o Claude Code está sem login.
+- Mover para um slot com dono troca as duas de lugar. Agora a tela avisa.
+
 ### Corrigido: a conta marcada é a que está no Claude Code
 
 - O widget marcava a conta que o `cswap` anotou por último, e ela podia não ser
