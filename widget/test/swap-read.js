@@ -1,11 +1,9 @@
 // Verifica a leitura do claude-swap: ordem das contas, conta ativa, conta fora
 // da rotacao, conta sem dado em cache — e que nada dentro do cswap e escrito.
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'glass-swap-'))
-const root = path.join(tmp, 'claude-swap')
+const { casa: tmp, raiz: root } = require('./casa-falsa')('glass-swap-')
 fs.mkdirSync(path.join(root, 'cache'), { recursive: true })
 
 const now = Math.floor(Date.now() / 1000)
@@ -42,7 +40,6 @@ fs.writeFileSync(
   }),
 )
 
-process.env.XDG_DATA_HOME = tmp
 const cp = require('node:child_process')
 const execFileReal = cp.execFile
 let processosFake = { erro: null, linhas: [] }
@@ -76,7 +73,52 @@ const check = (name, pass, extra) =>
   results.push(`${pass ? 'PASS  ' : 'FALHOU'}  ${name}${extra ? ` :: ${extra}` : ''}`)
 
 check('cswap detectado', swap.isPresent())
-check('backupRoot respeita XDG_DATA_HOME', swap.backupRoot() === root)
+check('a pasta lida e a da casa do teste', swap.backupRoot() === root, swap.backupRoot())
+const sistemaReal = Object.getOwnPropertyDescriptor(process, 'platform')
+const pastaEm = (sistema, xdg) => {
+  Object.defineProperty(process, 'platform', { ...sistemaReal, value: sistema })
+  if (xdg != null) process.env.XDG_DATA_HOME = xdg
+  try {
+    return swap.backupRoot()
+  } finally {
+    Object.defineProperty(process, 'platform', sistemaReal)
+    delete process.env.XDG_DATA_HOME
+  }
+}
+const dados = path.join(tmp, 'dados')
+fs.mkdirSync(path.join(dados, 'claude-swap'), { recursive: true })
+const legada = path.join(tmp, '.claude-swap-backup')
+const doLinux = path.join(tmp, '.local', 'share', 'claude-swap')
+const guarda = (dir) => {
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'sequence.json'), JSON.stringify({ accounts: {} }))
+}
+const semSequencia = (fn) => {
+  const p = path.join(root, 'sequence.json')
+  const texto = fs.readFileSync(p)
+  fs.rmSync(p)
+  try {
+    return fn()
+  } finally {
+    fs.writeFileSync(p, texto)
+  }
+}
+check('Windows ignora o XDG_DATA_HOME, igual o cswap', pastaEm('win32', dados) === legada, pastaEm('win32', dados))
+check('macOS tambem', pastaEm('darwin', dados) === legada, pastaEm('darwin', dados))
+semSequencia(() => {
+  check('Linux sem XDG_DATA_HOME usa ~/.local/share/claude-swap', pastaEm('linux') === doLinux, pastaEm('linux'))
+  check('Linux com XDG_DATA_HOME usa a pasta dele', pastaEm('linux', dados) === path.join(dados, 'claude-swap'), pastaEm('linux', dados))
+  const nova = path.join(tmp, 'ainda-nao-existe')
+  check('mesmo que ela ainda nao exista', pastaEm('linux', nova) === path.join(nova, 'claude-swap'), pastaEm('linux', nova))
+  check('XDG_DATA_HOME vazio nao conta', pastaEm('linux', '') === doLinux, pastaEm('linux', ''))
+  check('XDG_DATA_HOME relativo nao conta', pastaEm('linux', 'dados') === doLinux, pastaEm('linux', 'dados'))
+  check('o til do XDG_DATA_HOME vira a pasta do usuario', pastaEm('linux', '~/dados') === path.join(dados, 'claude-swap'), pastaEm('linux', '~/dados'))
+  guarda(legada)
+  check('Linux com contas so na pasta antiga le de la, ate o cswap mudar elas de lugar', pastaEm('linux') === legada, pastaEm('linux'))
+  guarda(doLinux)
+  check('com contas nas duas, vale a nova', pastaEm('linux') === doLinux, pastaEm('linux'))
+  for (const dir of [legada, doLinux]) if (dir !== root) fs.rmSync(dir, { recursive: true, force: true })
+})
 check('3 contas lidas (inclui a fora da rotacao)', d && d.accounts.length === 3)
 check('ordem segue a rotacao do cswap (2, 1, depois o resto)', d.accounts.map((a) => a.number).join(',') === '2,1,3')
 check('conta ativa e a do sequence', d.activeNumber === 2 && d.accounts[0].active && !d.accounts[1].active)

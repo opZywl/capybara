@@ -15,13 +15,13 @@ Do not open a public issue. Use one of these private channels:
 
 Include what happens, how to reproduce it and what the impact is. Reports are reviewed as soon as possible, and you will hear back about the fix.
 
-Never send tokens, real account emails or anything from the `.claude-swap-backup` folder.
+Never send tokens, real account emails or anything from the logins folder.
 
 ## What is sensitive
 
 | What | Where it is | Take care |
 |---|---|---|
-| The logins of your accounts | `.claude-swap-backup`, in your user folder | On Windows they are not encrypted: whoever gets into your Windows account can use them. Do not put this folder in the cloud |
+| The logins of your accounts | `.claude-swap-backup`, in your user folder. On Linux, `~/.local/share/claude-swap` | On Windows they are not encrypted: whoever gets into your Windows account can use them. Do not put this folder in the cloud |
 | Exported accounts (`cswap export`) | The file you chose | It contains the logins. Delete it after importing |
 | The memory backup | Your `capybara-memory` repository | It includes the whole `settings.json`, with any API key in it. Keep the repository private: capybara does not check that for you |
 | Saved conversations | The same repository, only for the projects you choose | They go as they are, with anything you have pasted |

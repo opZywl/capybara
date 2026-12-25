@@ -10,13 +10,16 @@ const LEGACY_DIRNAME = '.claude-swap-backup'
 const CACHE_SCHEMA = 2
 const LEITURA_FRESCA_S = 180
 
+function pastaDoLinux() {
+  const xdg = String(process.env.XDG_DATA_HOME || '').replace(/^~(?=[\\/]|$)/, () => os.homedir())
+  return path.join(path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), '.local', 'share'), 'claude-swap')
+}
 function backupRoot() {
-  const xdg = process.env.XDG_DATA_HOME
-  if (xdg) {
-    const p = path.join(xdg, 'claude-swap')
-    if (fs.existsSync(p)) return p
-  }
-  return path.join(os.homedir(), LEGACY_DIRNAME)
+  const antiga = path.join(os.homedir(), LEGACY_DIRNAME)
+  if (process.platform !== 'linux') return antiga
+  const nova = pastaDoLinux()
+  const temEstado = (dir) => fs.existsSync(path.join(dir, 'sequence.json'))
+  return !temEstado(nova) && temEstado(antiga) ? antiga : nova
 }
 
 function readJson(p) {

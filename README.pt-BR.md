@@ -555,11 +555,7 @@ O `permissions.cmd grant-all` desliga todos os pedidos de permissão do Claude C
 
 </details>
 
-**Linux e macOS.** O widget é feito para o Windows. Fora dele, `bash capybara.sh` instala e abre, mas sem início automático, atalho nem o painel de comandos. Se a instalação do cswap falhar, instale o pipx (`sudo apt install pipx` ou `brew install pipx`) e rode de novo. No Linux, as contas só aparecem se você abrir assim:
-
-```bash
-XDG_DATA_HOME="$HOME/.local/share" bash capybara.sh
-```
+**Linux e macOS.** O widget é feito para o Windows. Fora dele, `bash capybara.sh` instala e abre, mas sem início automático, atalho nem o painel de comandos. Se a instalação do cswap falhar, instale o pipx (`sudo apt install pipx` ou `brew install pipx`) e rode de novo.
 
 Quase todos os outros comandos têm versão `.sh`, com menos opções. No macOS eles pedem um bash mais novo que o do sistema: `brew install bash`. As skills funcionam por lá como [plugin](#skills-e-comandos-de-barra), porque o instalador precisa do PowerShell.
 
@@ -595,7 +591,7 @@ Vai mexer no código? Os testes e as convenções estão em [como contribuir](do
 ## Segurança e privacidade
 - **O que sai do PC:** a consulta de uso e de plano, a renovação do login e a mensagem de [aquecer](#aquecer), direto para a Anthropic, e uma pergunta por dia ao PyPI sobre a versão do gerenciador de contas. Não há servidor do capybara no meio, nem coleta de dados.
 - **O que mais usa a rede:** o Git, quando você verifica ou atualiza repositórios, e o backup das memórias, se você ligar.
-- **Onde ficam os logins:** em `.claude-swap-backup`, na sua pasta de usuário. No Windows eles não são criptografados: quem entra na sua conta do Windows consegue usar. Não coloque essa pasta em nuvem nem envie para ninguém.
+- **Onde ficam os logins:** em `.claude-swap-backup`, na sua pasta de usuário (no Linux, em `~/.local/share/claude-swap`). No Windows eles não são criptografados: quem entra na sua conta do Windows consegue usar. Não coloque essa pasta em nuvem nem envie para ninguém.
 - **Token é senha.** Para cadastrar um, use `cswap add-token` no terminal, que não mostra o que você digita. Não cole em uma conversa com o Claude.
 - **O widget não apaga nem envia nada dos seus projetos.** Ele só baixa o que falta, quando você clica.
 

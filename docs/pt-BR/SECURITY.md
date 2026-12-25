@@ -15,13 +15,13 @@ Não abra issue pública. Use um destes canais privados:
 
 Inclua o que acontece, como reproduzir e qual o impacto. O relato é analisado o quanto antes, e você recebe retorno sobre a correção.
 
-Nunca envie tokens, e-mails reais de contas nem nada da pasta `.claude-swap-backup`.
+Nunca envie tokens, e-mails reais de contas nem nada da pasta dos logins.
 
 ## O que é sensível
 
 | O quê | Onde fica | Cuidado |
 |---|---|---|
-| Os logins das suas contas | `.claude-swap-backup`, na sua pasta de usuário | No Windows eles não são criptografados: quem entra na sua conta do Windows consegue usar. Não coloque essa pasta em nuvem |
+| Os logins das suas contas | `.claude-swap-backup`, na sua pasta de usuário. No Linux, `~/.local/share/claude-swap` | No Windows eles não são criptografados: quem entra na sua conta do Windows consegue usar. Não coloque essa pasta em nuvem |
 | Contas exportadas (`cswap export`) | O arquivo que você escolheu | Ele leva os logins. Apague depois de importar |
 | O backup das memórias | O seu repositório `capybara-memory` | Leva o `settings.json` inteiro, com qualquer chave de API que esteja nele. Mantenha o repositório privado: o capybara não confere por você |
 | Conversas guardadas | O mesmo repositório, só dos projetos que você escolher | Vão como estão, com tudo o que você colou nelas |

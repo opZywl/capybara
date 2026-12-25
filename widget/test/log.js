@@ -5,13 +5,9 @@
 // anterior irem pro fim da lista e esconderem as de agora — que e exatamente o
 // que aparecia no painel.
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-log-'))
-const root = path.join(tmp, 'claude-swap')
-fs.mkdirSync(root, { recursive: true })
-process.env.XDG_DATA_HOME = tmp
+const { casa: tmp, raiz: root } = require('./casa-falsa')('capy-log-')
 
 const swap = require('../swap')
 swap.setStateDir(tmp)

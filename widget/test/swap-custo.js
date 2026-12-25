@@ -15,10 +15,8 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 const semRuido = (base) => new Proxy(base, { get: (alvo, chave) => (chave in alvo ? alvo[chave] : () => {}) })
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-custo-'))
-const raiz = path.join(tmp, 'claude-swap')
+const { casa: tmp, raiz } = require('./casa-falsa')('capy-custo-')
 fs.mkdirSync(path.join(raiz, 'cache'), { recursive: true })
-process.env.XDG_DATA_HOME = tmp
 const AJUSTES = path.join(raiz, 'settings.json')
 const PADROES = {
   'autoswitch.threshold': 90,

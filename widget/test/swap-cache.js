@@ -9,10 +9,7 @@ const path = require('node:path')
 const cp = require('node:child_process')
 const { EventEmitter } = require('node:events')
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-cache-'))
-const raiz = path.join(tmp, 'claude-swap')
-fs.mkdirSync(raiz, { recursive: true })
-process.env.XDG_DATA_HOME = tmp
+const { casa: tmp, raiz } = require('./casa-falsa')('capy-cache-')
 const AJUSTES = path.join(raiz, 'settings.json')
 
 const results = []

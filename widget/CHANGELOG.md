@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: contas no Linux
+
+- O widget lê as contas na mesma pasta que o `cswap` usa em cada sistema. No
+  Linux elas só apareciam abrindo com `XDG_DATA_HOME` definido.
+
 ### Corrigido: envio de memórias desligado ou parado
 
 - Com o envio desligado neste PC, o `capybara-memory` sai da lista de projetos e

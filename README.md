@@ -557,11 +557,7 @@ Check the option before pressing Enter: several commands ignore an option they d
 
 </details>
 
-**Linux and macOS.** The widget is made for Windows. Elsewhere, `bash capybara.sh` installs and opens it, but without automatic startup, the shortcut or the command panel. If installing cswap fails, install pipx (`sudo apt install pipx` or `brew install pipx`) and run it again. On Linux, the accounts only show up if you open it like this:
-
-```bash
-XDG_DATA_HOME="$HOME/.local/share" bash capybara.sh
-```
+**Linux and macOS.** The widget is made for Windows. Elsewhere, `bash capybara.sh` installs and opens it, but without automatic startup, the shortcut or the command panel. If installing cswap fails, install pipx (`sudo apt install pipx` or `brew install pipx`) and run it again.
 
 Almost every other command has a `.sh` version, with fewer options. On macOS they need a newer bash than the system's: `brew install bash`. The skills work there as a [plugin](#skills-and-slash-commands), because the installer needs PowerShell.
 
@@ -597,7 +593,7 @@ Going to change the code? The tests and the conventions are in [how to contribut
 ## Security and privacy
 - **What leaves the PC:** the usage and plan queries, the login renewal and the [warm-up](#warming-up) message, straight to Anthropic, and one question a day to PyPI about the account manager's version. There is no capybara server in between, and no data collection.
 - **What else uses the network:** Git, when you check or update repositories, and the memory backup, if you turn it on.
-- **Where the logins are:** in `.claude-swap-backup`, in your user folder. On Windows they are not encrypted: whoever gets into your Windows account can use them. Do not put that folder in the cloud or send it to anyone.
+- **Where the logins are:** in `.claude-swap-backup`, in your user folder (on Linux, in `~/.local/share/claude-swap`). On Windows they are not encrypted: whoever gets into your Windows account can use them. Do not put that folder in the cloud or send it to anyone.
 - **A token is a password.** To add one, use `cswap add-token` in the terminal, which does not show what you type. Do not paste it into a conversation with Claude.
 - **The widget neither deletes nor sends anything from your projects.** It only downloads what is missing, when you click.
 
