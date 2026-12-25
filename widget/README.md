@@ -197,9 +197,9 @@ na conta **ativa**, quando a janela dela está parada.
 > credencial já consumida — a conta parece viva na lista e morre na troca. Já
 > aconteceu aqui; por isso a regra virou teste.
 
-- **A conta ativa não muda.** Tudo passa por `cswap run`, que isola a sessão num
-  `CLAUDE_CONFIG_DIR` próprio. Se o aquecimento morrer no meio, ninguém acorda
-  logado na conta errada.
+- **A conta ativa não muda.** A chamada vai pelo próprio `claude`, com o login que
+  já está em uso, sem trocar de conta. Se o aquecimento morrer no meio, ninguém
+  acorda logado na conta errada.
 - **O sinal de "fria" é o reset, não a porcentagem.** Uma chamada curta continua
   marcando `0%`; quem diz se o ciclo está no ar é o `resets_at`.
 - **Roda sozinho quando o widget abre**, 8s depois da troca automática subir.
