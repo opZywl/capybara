@@ -426,12 +426,12 @@ Claude Code takes notes on what it learns about each project, and those notes ex
 Your `CLAUDE.md`, your `settings.json` and your skills, agents and commands are copied too. Conversations stay out, unless you choose the project.
 
 > [!WARNING]
-> `settings.json` goes in full, with any API key that is in it. To leave that file out, do this right after step 1: in the new repository, click **Add file** and **Create new file**, name it `.gitignore`, write the line `/backups/global/settings.json` and save with **Commit changes**. And make sure the repository really is private: capybara does not check that for you.
+> `settings.json` goes in full, with any API key that is in it. To leave that file out, turn **Add README** on in step 1 and, before step 3, do this in the new repository: click **Add file** and **Create new file**, name it `.gitignore`, write the line `/backups/global/settings.json` and save with **Commit changes**. And make sure the repository really is private: capybara does not check that for you.
 
 > [!NOTE]
 > The first time on each PC, `ligar` also installs the [skills](#skills-and-slash-commands), just like `bootstrap.cmd`. Only want the backup? Run `.\skills.cmd uninstall` afterwards. If you use the plugin, remove one of the two.
 
-1. On GitHub, create a **private** repository called `capybara-memory` and turn **Add README** on. If it starts out empty, nothing gets there.
+1. On GitHub, create a **private** repository called `capybara-memory`. It can start out empty.
 
 2. Is Git new on this PC? Tell it who you are, just once. Without that, nothing is sent:
 
@@ -440,16 +440,15 @@ Your `CLAUDE.md`, your `settings.json` and your skills, agents and commands are 
    git config --global user.email YOUR-EMAIL
    ```
 
-3. In the capybara folder, download that repository to the folder next to it and turn the backup on:
+3. In the capybara folder, turn the backup on (`ligar`) with the address of that repository:
 
    ```powershell
-   git clone https://github.com/YOUR-USER/capybara-memory.git ..\capybara-memory
-   .\memoria.cmd ligar
+   .\memoria.cmd ligar https://github.com/YOUR-USER/capybara-memory.git
    ```
 
-Done. To send later changes, click **Sincronizar agora** (sync now) in the widget or run `.\sync.cmd`. `ligar` (turn on) also makes capybara send what is new by itself every time you close a Claude Code session. The panel shows how long ago the last one was.
+Done. It downloads the repository to the folder next to it and sends everything for the first time. From then on, it sends what is new by itself every time you close a Claude Code session. To send right away, click **Sincronizar agora** (sync now) in the widget or run `.\sync.cmd`. The panel shows how long ago the last one was.
 
-**It is a backup, not two-way sync.** Each time a PC sends, its versions replace the saved ones, even those you did not change there: the last PC to send wins. A memory deleted on the PC stays in the copy. Skills, agents and commands do not: whatever is missing on the PC is deleted from it. Earlier versions stay in the Git history.
+**It is a backup, not two-way sync.** Each time a PC sends, its versions replace the saved ones, even those you did not change there: the last PC to send wins. A skill, agent or command you delete on this PC leaves the copy the next time it sends, and whatever only exists on another PC stays in it. A memory deleted on the PC stays too. Earlier versions are in the Git history.
 
 | I need to | Command |
 |---|---|
@@ -465,12 +464,7 @@ Done. To send later changes, click **Sincronizar agora** (sync now) in the widge
 
 ### On another PC, or after reinstalling Windows
 1. Download your projects first, because a memory only goes back to a project that is already on the PC. Say where they are with `.\add-project.cmd C:\projects --root --no-sync`.
-2. Do step 2 and, from step 3, only the `git clone`.
-3. Run `.\setup.cmd`, which brings everything back.
-4. Only then run `.\memoria.cmd ligar`.
-
-> [!WARNING]
-> Do not skip `setup.cmd`. If the PC has the same name as before, `ligar` alone brings nothing back and also deletes from the copy the `CLAUDE.md`, the skills, the agents and the commands that are missing on it.
+2. Repeat steps 2 and 3. `ligar` brings everything back before sending anything.
 
 A memory that already exists on that PC stays as it is, and is then the one that goes to the copy. `CLAUDE.md`, the skills, the agents and the commands come back over what is there: a version on the PC that differs goes to `.claude\capybara-antes`, in your user folder. `settings.json` does not come back by itself.
 
@@ -569,7 +563,7 @@ Check the option before pressing Enter: several commands ignore an option they d
 XDG_DATA_HOME="$HOME/.local/share" bash capybara.sh
 ```
 
-Almost every other command has a `.sh` version, with fewer options. The skills work there as a [plugin](#skills-and-slash-commands), because the installer needs PowerShell. Project memories are not copied.
+Almost every other command has a `.sh` version, with fewer options. The skills work there as a [plugin](#skills-and-slash-commands), because the installer needs PowerShell.
 
 ## How it works
 ```mermaid
@@ -630,8 +624,8 @@ Use only accounts that are yours, and check what Anthropic's terms say about you
 - **The repositories panel is empty:** add your projects folder with `.\add-project.cmd C:\projects --root --no-sync`.
 - **The × does not close it:** it hides the widget in the tray. To quit, right-click the icon near the clock and choose **Sair**.
 - **The `/` commands show up twice:** the plugin and the installer are both there. Remove one of them.
-- **`memoria.cmd ligar` says "Nao deu pra baixar" (could not download):** it did not find your memory repository in the folder next to capybara's. Do the `git clone` from [step 3](#memory-backup).
-- **Sending says "Commit falhou" (commit failed):** Git does not know who you are. Do [step 2](#memory-backup), run `git -C ..\capybara-memory commit -m "backup"` and then `.\sync.cmd`: it answers that there is nothing new, but sends what was left behind.
+- **`memoria.cmd ligar` says "Nao deu pra baixar" (could not download):** the address is wrong, the repository does not exist yet or Git is not signed in to your GitHub account. Check that and run it again with the address, as in [step 3](#memory-backup).
+- **Sending says "Commit falhou" (commit failed):** Git does not know who you are. Do [step 2](#memory-backup) and run `.\sync.cmd` again. It picks up what was left behind.
 - **`doctor.cmd` complains about the memories:** if you do not want the backup, run `.\memoria.cmd desligar`. `doctor.cmd` then knows it was your choice and stops warning you.
 - **I moved the folder:** open the widget with `.\capybara.cmd`, in the new folder, and redo the shortcuts: in the settings, uncheck **Iniciar com o Windows** and **Atalho na área de trabalho**, click **Salvar**, check both and save again. If you turned the backup on, take `capybara-memory` along and run `.\memoria.cmd ligar`. If you installed the skills, run `.\skills.cmd install`.
 

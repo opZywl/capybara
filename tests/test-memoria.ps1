@@ -92,6 +92,19 @@ try {
     [IO.File]::WriteAllText($claudeMd, 'mudado com o envio desligado')
     $r = Invoke-SyncSandbox $sbx @('ligar') -Script 'memoria.ps1'
     Check "religar: manda na hora o que mudou, sem restaurar por cima (ec $($r.Ec))" ([IO.File]::ReadAllText($claudeMd) -eq 'mudado com o envio desligado' -and (Get-NoOrigin $sbx 'backups/global/CLAUDE.md') -eq 'mudado com o envio desligado')
+
+    $propria = Join-Path @(Get-ChildItem (Join-Path $sbx.Home '.claude\projects') -Directory -Filter '*-capybara')[0].FullName 'memory'
+    foreach ($nome in 'minha.md', 'capybara__fake-proj__a.md', 'capybara__capybara__fake-proj__a.md', 'capybara__fake-proj__sem-original.md') {
+        [IO.File]::WriteAllText((Join-Path $propria $nome), "$nome`n")
+    }
+    foreach ($volta in 1..2) {
+        $null = Invoke-SyncSandbox $sbx @('--no-pull')
+        $r = Invoke-SyncSandbox $sbx -Script 'setup.ps1'
+    }
+    $nomes = @(Get-ChildItem $propria -File | ForEach-Object { $_.Name })
+    Check "setup repetido: nao duplica memoria ($($nomes -join ' '))" (($nomes | Sort-Object) -join ' ' -eq 'capybara__fake-proj__sem-original.md capybara__minha.md fake-proj__a.md MEMORY.md minha.md')
+    $naCopia = @(Invoke-GitSbx $sbx.Origin ls-tree -r --name-only main -- backups/projects/capybara/memory) -join ' '
+    Check "sync: a copia consolidada nao volta pro GitHub ($naCopia)" ($naCopia -match 'memory/minha\.md' -and $naCopia -notmatch '__')
 } finally {
     Remove-SyncSandbox $sbx
 }

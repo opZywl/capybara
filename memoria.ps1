@@ -4,9 +4,11 @@
 #   memoria.cmd            mostra se este PC envia memorias, e pra onde
 #   memoria.cmd ligar      libera o envio, instala o hook e manda na hora o que mudou aqui.
 #                          Sem o capybara-memory neste PC, baixa e restaura as memorias antes
+#   memoria.cmd ligar https://github.com/SEU-USUARIO/capybara-memory.git
+#                          a primeira vez, com o endereco do seu repositorio privado
 #   memoria.cmd desligar   tira o hook e trava o envio ate voce ligar de novo
 
-param([string]$acao = 'status')
+param([string]$acao = 'status', [string]$endereco)
 
 $ErrorActionPreference = 'Stop'
 
@@ -32,6 +34,18 @@ function Invoke-Capybara([string]$script) {
 
 function Test-MemoryRepo { return (Test-Path -LiteralPath (Get-MemoryPath $repoRoot '.git')) }
 
+function Test-FaltaRestaurar {
+    $casa = Join-Path $env:USERPROFILE '.claude'
+    if (Test-Path -LiteralPath (Join-Path $casa 'capybara-enviados.txt')) { return $false }
+    $copia = Get-MemoryPath $repoRoot 'backups\global'
+    foreach ($item in 'CLAUDE.md', 'skills', 'agents', 'commands') {
+        foreach ($f in @(Get-ChildItem -Path (Join-Path $copia $item) -Recurse -File -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path -LiteralPath (Join-Path $casa $f.FullName.Substring($copia.Length + 1)))) { return $true }
+        }
+    }
+    return $false
+}
+
 function Set-Sync([bool]$ligado) {
     try { $cfg = Read-SourcesJson $repoRoot } catch {
         Write-Host "Nao gravei: o sources.json esta vazio ou quebrado. Conserte ou apague o arquivo e rode de novo." -ForegroundColor Red
@@ -54,11 +68,18 @@ switch ($acao.ToLower()) {
     'ligar' {
         $falta = Get-MemoryPath $repoRoot '.git\capybara-falta-restaurar'
         if (-not (Test-MemoryRepo)) {
-            $url = (Invoke-Git -C $repoRoot remote get-url origin) -replace '/capybara(\.git)?$', '/capybara-memory.git'
+            $url = $endereco
+            if (-not $url) {
+                $url = (Invoke-Git -C $repoRoot remote get-url origin) -replace '/capybara(\.git)?$', '/capybara-memory.git'
+                $env:GIT_TERMINAL_PROMPT = '0'
+                $env:GCM_INTERACTIVE = 'never'
+            }
             Write-Host "Baixando as memorias de $url ..." -ForegroundColor Cyan
             $saida = Invoke-Git clone $url $memRepo
             if ($gitEc -ne 0) {
                 Write-Host "Nao deu pra baixar. Nada foi ligado.`n$saida" -ForegroundColor Red
+                Write-Host 'Crie no seu GitHub um repositorio privado chamado capybara-memory e rode:' -ForegroundColor Yellow
+                Write-Host '  memoria.cmd ligar https://github.com/SEU-USUARIO/capybara-memory.git' -ForegroundColor Yellow
                 exit 1
             }
             [System.IO.File]::WriteAllText($falta, '')
@@ -68,7 +89,7 @@ switch ($acao.ToLower()) {
             $null = Invoke-Git -C $memRepo config --unset remote.origin.pushurl
         }
         $null = Invoke-Git -C $memRepo config core.hooksPath hooks
-        if ((Test-Path -LiteralPath $falta) -or -not (Invoke-Git -C $memRepo log -1 --format=%h -i --fixed-strings "--grep=[$env:COMPUTERNAME]")) {
+        if ((Test-Path -LiteralPath $falta) -or (Test-FaltaRestaurar) -or -not (Invoke-Git -C $memRepo log -1 --format=%h -i --fixed-strings "--grep=[$env:COMPUTERNAME]")) {
             Write-Host 'Primeira vez neste PC: restaurando as memorias antes do primeiro envio...' -ForegroundColor Cyan
             if ((Invoke-Capybara 'setup.ps1') -ne 0) {
                 Write-Host 'A restauracao falhou, entao o envio continua desligado. Rode memoria.cmd ligar de novo.' -ForegroundColor Red
@@ -95,7 +116,7 @@ switch ($acao.ToLower()) {
     }
     'status' { Show-Status }
     default {
-        Write-Host 'Uso: memoria.cmd [status|ligar|desligar]' -ForegroundColor Yellow
+        Write-Host 'Uso: memoria.cmd [status|ligar [endereco]|desligar]' -ForegroundColor Yellow
         exit 1
     }
 }

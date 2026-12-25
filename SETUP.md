@@ -21,7 +21,7 @@ nem eh restaurada, e o resto funciona igual.
 | `bootstrap.cmd` | All-in-one: setup + install-hook + sync + status | depois de clonar (recomendado) |
 | `setup.cmd` | Skills, agents e commands globais + sources.json + pre-commit hook. Com as memorias ligadas, restaura tudo e guarda antes, em `~/.claude/capybara-antes/`, o que este PC tinha de diferente | passo individual do bootstrap |
 | `memoria.cmd` | Mostra se este PC envia memorias, e pra onde | conferir |
-| `memoria.cmd ligar` | Libera o envio, instala o hook SessionEnd e ja manda o que mudou neste PC. Sem o `capybara-memory` aqui, baixa e restaura as memorias antes | PC em que voce quer o backup |
+| `memoria.cmd ligar [endereco]` | Libera o envio, instala o hook SessionEnd e ja manda o que mudou neste PC. Sem o `capybara-memory` aqui, baixa do endereco e restaura as memorias antes | PC em que voce quer o backup |
 | `memoria.cmd desligar` | Tira o hook e trava `sync`, `snapshot` e o `git push` do `capybara-memory` | PC que nao deve enviar memoria |
 | `doctor.cmd` | Diagnostico ponta a ponta: repo, plugins, hooks, skills, docs | antes de commit/push |
 | `doctor.cmd --strict` | Igual ao doctor normal, mas avisos viram falha | release/check final |
@@ -75,7 +75,7 @@ cd capybara
 .\bootstrap.cmd
 ```
 
-O `memoria.cmd ligar` precisa do seu `capybara-memory` na pasta ao lado: o passo a passo esta em [Backup das memorias](README.pt-BR.md#backup-das-memórias). **Pule essa linha** se este PC nao deve receber nem enviar memorias. O `bootstrap.cmd` faz o resto: skills, agents, commands, restore, sync inicial e status.
+Na primeira vez, passe o endereco do seu repositorio privado: `memoria.cmd ligar https://github.com/SEU-USUARIO/capybara-memory.git`. O passo a passo esta em [Backup das memorias](README.pt-BR.md#backup-das-memórias). **Pule essa linha** se este PC nao deve receber nem enviar memorias. O `bootstrap.cmd` faz o resto: skills, agents, commands, restore, sync inicial e status.
 
 No PowerShell, o primeiro comando local precisa do prefixo `.\`. Depois do bootstrap, o Capybara instala descoberta global segura, entao `skills.cmd`, `doctor.cmd`, `sync.cmd` e os outros launchers funcionam sem `.\` em qualquer pasta.
 
@@ -265,7 +265,9 @@ backups/global/CLAUDE.md                  (se existir em ~/.claude/)
 
 Cada PC tem o seu `sources.json`, entao da pra ligar as memorias num e deixar desligadas no outro.
 
-O `sync.cmd` faz `git pull --rebase origin main` no `capybara-memory` antes de qualquer write, pra commitar em cima do ultimo state do remote. No `sync.sh` isso eh opt-in, com `--pull-first`.
+O `sync` faz `git pull --rebase origin main` no `capybara-memory` antes de qualquer write, pra commitar em cima do ultimo state do remote. `--no-pull` desliga.
+
+Ele so apaga da copia o que este PC ja mandou e nao tem mais. A lista do que foi mandado fica em `~/.claude/capybara-enviados.txt`, e nasce no primeiro envio. PC novo ou formatado nao tem a lista, entao nao apaga nada, e o que so existe em outro PC tambem fica.
 
 Cada maquina aparece no commit message: `sync: (memoria) [NOME-DO-PC] atualiza...`.
 
@@ -307,6 +309,8 @@ tests\run-all.cmd
 ```
 
 Os principais:
+- `test-sync-dois-pcs.ps1`, `test-sync-dois-pcs.sh` - PC formatado, dois PCs, commit que falhou e repositorio vazio: so some da copia o que foi apagado de proposito
+- `test-hooks.ps1`, `test-hooks.sh` - os comandos dos hooks rodam como o Claude Code chama, e a skill chega no campo certo
 - `test-memoria.ps1`, `test-memoria-pc-novo.ps1`, `test-memoria-sh.sh` - desligado nao copia, nao commita, nao envia e nao restaura; religar manda o que mudou; PC novo restaura antes do primeiro envio
 - `test-sync-dry-run.ps1` - `sync --dry-run` e `--check-only` nao mexem em nenhum dos dois repos
 - `test-sync-lock.ps1`, `test-sync-dir.ps1`, `test-sync-conflito.ps1`, `test-sync-sh.sh` - o sync de verdade, em repositorios de mentira
@@ -333,7 +337,7 @@ Falha o CI se algo critico quebrar (memoria no repo, manifest invalido, secret d
 ## Troubleshooting
 
 - **`sync` diz "memorias desligadas neste PC"**: eh a configuracao deste PC, nao um erro. `memoria.cmd ligar` volta a enviar.
-- **"repositorio de memorias nao encontrado"**: o `capybara-memory` nao esta na pasta ao lado. `memoria.cmd ligar` baixa, ou aponte `memory_repo` no `sources.json`.
+- **"repositorio de memorias nao encontrado"**: o `capybara-memory` nao esta na pasta ao lado. `memoria.cmd ligar <endereco>` baixa, ou aponte `memory_repo` no `sources.json`.
 - **`git push` no `capybara-memory` falha citando `envio-de-memorias-desligado-neste-pc`**: eh a trava do `memoria.cmd desligar`, de proposito.
 - **`sync` diz "Push falhou"**: rede caiu ou token expirou. Commit local foi feito, roda de novo quando voltar.
 - **`pre-commit` bloqueando algo que nao eh secret**: edita `hooks/pre-commit` pra refinar padroes ou usa `git commit --no-verify` pra bypass (com cautela).

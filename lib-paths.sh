@@ -158,6 +158,12 @@ backup_projects() {
     echo "$bp"
 }
 
+padrao_consolidada() {
+    local nomes
+    nomes="$(find "$1" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sed -E 's#.*/##; s/[][\.*^$+?(){}|]/\\&/g' | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2- | paste -sd'|' -)"
+    [[ -n "$nomes" ]] && echo "^(${nomes})__"
+}
+
 get_project_name() {
     local encoded="$1"
     local repo_root="$2"

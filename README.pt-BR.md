@@ -424,12 +424,12 @@ O Claude Code anota o que aprende sobre cada projeto, e essas anotações só ex
 Vão junto o seu `CLAUDE.md`, o `settings.json` e as suas skills, agentes e comandos. As conversas ficam de fora, a não ser que você escolha o projeto.
 
 > [!WARNING]
-> O `settings.json` vai inteiro, com qualquer chave de API que esteja nele. Para deixar esse arquivo de fora, faça isto logo depois do passo 1: no repositório novo, clique em **Add file** e **Create new file**, dê o nome `.gitignore`, escreva a linha `/backups/global/settings.json` e salve em **Commit changes**. E confira se o repositório é mesmo privado: o capybara não confere por você.
+> O `settings.json` vai inteiro, com qualquer chave de API que esteja nele. Para deixar esse arquivo de fora, ligue a opção **Add README** no passo 1 e, antes do passo 3, faça isto no repositório novo: clique em **Add file** e **Create new file**, dê o nome `.gitignore`, escreva a linha `/backups/global/settings.json` e salve em **Commit changes**. E confira se o repositório é mesmo privado: o capybara não confere por você.
 
 > [!NOTE]
 > Na primeira vez em cada PC, o `ligar` também instala as [skills](#skills-e-comandos-de-barra), como o `bootstrap.cmd`. Só quer o backup? Depois, rode `.\skills.cmd uninstall`. Se você usa o plugin, remova um dos dois.
 
-1. No GitHub, crie um repositório **privado** chamado `capybara-memory` e ligue a opção **Add README**. Se ele nascer vazio, o envio não chega.
+1. No GitHub, crie um repositório **privado** chamado `capybara-memory`. Ele pode nascer vazio.
 
 2. O Git é novo neste PC? Diga a ele quem você é, uma vez só. Sem isso, nada é enviado:
 
@@ -438,16 +438,15 @@ Vão junto o seu `CLAUDE.md`, o `settings.json` e as suas skills, agentes e coma
    git config --global user.email SEU-EMAIL
    ```
 
-3. Na pasta do capybara, baixe esse repositório para a pasta ao lado e ligue o backup:
+3. Na pasta do capybara, ligue o backup com o endereço desse repositório:
 
    ```powershell
-   git clone https://github.com/SEU-USUARIO/capybara-memory.git ..\capybara-memory
-   .\memoria.cmd ligar
+   .\memoria.cmd ligar https://github.com/SEU-USUARIO/capybara-memory.git
    ```
 
-Pronto. Para enviar o que mudar depois, clique em **Sincronizar agora** no widget ou rode `.\sync.cmd`. O `ligar` também faz o capybara enviar sozinho o que há de novo sempre que você fecha uma sessão do Claude Code. O painel mostra há quanto tempo foi o último envio.
+Pronto. Ele baixa o repositório para a pasta ao lado e faz o primeiro envio. Daí em diante, envia sozinho o que há de novo sempre que você fecha uma sessão do Claude Code. Para enviar na hora, clique em **Sincronizar agora** no widget ou rode `.\sync.cmd`. O painel mostra há quanto tempo foi o último envio.
 
-**É um backup, não uma sincronização de mão dupla.** Cada envio grava as versões deste PC por cima das guardadas, até as que você não mudou aqui: fica valendo a do último PC que enviou. Uma memória apagada no PC continua na cópia. Skills, agentes e comandos não: o que falta no PC é apagado dela. As versões anteriores continuam no histórico do Git.
+**É um backup, não uma sincronização de mão dupla.** Cada envio grava as versões deste PC por cima das guardadas, até as que você não mudou aqui: fica valendo a do último PC que enviou. Skill, agente ou comando que você apaga neste PC sai da cópia no envio seguinte, e o que só existe em outro PC continua nela. Uma memória apagada no PC também continua. As versões anteriores ficam no histórico do Git.
 
 | Quero | Comando |
 |---|---|
@@ -463,12 +462,7 @@ Pronto. Para enviar o que mudar depois, clique em **Sincronizar agora** no widge
 
 ### Em outro PC, ou depois de formatar
 1. Baixe primeiro os seus projetos, porque a memória só volta para o projeto que já está no PC. Diga onde eles ficam com `.\add-project.cmd C:\projetos --root --no-sync`.
-2. Faça o passo 2 e, do passo 3, só o `git clone`.
-3. Rode `.\setup.cmd`, que traz tudo de volta.
-4. Só então rode `.\memoria.cmd ligar`.
-
-> [!WARNING]
-> Não pule o `setup.cmd`. Se o PC tem o mesmo nome de antes, o `ligar` sozinho não traz nada e ainda apaga da cópia o `CLAUDE.md`, as skills, os agentes e os comandos que faltam nele.
+2. Repita os passos 2 e 3. O `ligar` traz tudo de volta antes de enviar qualquer coisa.
 
 A memória que já existe nesse PC fica como está, e depois é ela que vai para a cópia. O `CLAUDE.md`, as skills, os agentes e os comandos voltam por cima: a versão do PC que for diferente vai para `.claude\capybara-antes`, na sua pasta de usuário. O `settings.json` não volta sozinho.
 
@@ -567,7 +561,7 @@ O `permissions.cmd grant-all` desliga todos os pedidos de permissão do Claude C
 XDG_DATA_HOME="$HOME/.local/share" bash capybara.sh
 ```
 
-Quase todos os outros comandos têm versão `.sh`, com menos opções. As skills funcionam por lá como [plugin](#skills-e-comandos-de-barra), porque o instalador precisa do PowerShell. As memórias de projeto não são copiadas.
+Quase todos os outros comandos têm versão `.sh`, com menos opções. As skills funcionam por lá como [plugin](#skills-e-comandos-de-barra), porque o instalador precisa do PowerShell.
 
 ## Como funciona
 ```mermaid
@@ -628,8 +622,8 @@ Use só contas suas e veja o que os termos da Anthropic dizem para o seu plano.
 - **O painel de repositórios está vazio:** inclua a sua pasta de projetos com `.\add-project.cmd C:\projetos --root --no-sync`.
 - **O × não fecha:** ele esconde na bandeja. Para encerrar, clique com o botão direito no ícone perto do relógio e em **Sair**.
 - **Os comandos `/` aparecem em dobro:** o plugin e o instalador estão juntos. Remova um deles.
-- **O `memoria.cmd ligar` diz "Nao deu pra baixar":** ele não achou o seu repositório de memórias na pasta ao lado. Faça o `git clone` do [passo 3](#backup-das-memórias).
-- **O envio diz "Commit falhou":** o Git não sabe quem você é. Faça o [passo 2](#backup-das-memórias), rode `git -C ..\capybara-memory commit -m "backup"` e depois `.\sync.cmd`: ele responde que não há nada novo, mas envia o que ficou parado.
+- **O `memoria.cmd ligar` diz "Nao deu pra baixar":** o endereço está errado, o repositório ainda não existe ou o Git não entrou na sua conta do GitHub. Confira e rode de novo com o endereço, como no [passo 3](#backup-das-memórias).
+- **O envio diz "Commit falhou":** o Git não sabe quem você é. Faça o [passo 2](#backup-das-memórias) e rode `.\sync.cmd` de novo. Ele retoma o que ficou parado.
 - **O `doctor.cmd` reclama das memórias:** se você não quer o backup, rode `.\memoria.cmd desligar`. O `doctor.cmd` entende que foi escolha sua e para de avisar.
 - **Mudei a pasta de lugar:** abra o widget com `.\capybara.cmd`, na pasta nova, e refaça os atalhos: nas configurações, desmarque **Iniciar com o Windows** e **Atalho na área de trabalho**, clique em **Salvar**, marque os dois e salve de novo. Se ligou o backup, leve a `capybara-memory` junto e rode `.\memoria.cmd ligar`. Se instalou as skills, rode `.\skills.cmd install`.
 

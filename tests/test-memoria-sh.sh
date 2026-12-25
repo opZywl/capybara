@@ -64,6 +64,17 @@ com_rede
 roda_script update.sh
 check "update com conflito: junta e termina, sem marca de conflito (ec $EC)" test "$EC $(cat "$CLAUDE_MD") $(no_origin backups/global/CLAUDE.md)" = "0 daqui 2 daqui 2"
 
+propria="$(find "$FHOME/.claude/projects" -mindepth 1 -maxdepth 1 -type d -name '*-capybara' | head -1)/memory"
+for nome in minha.md capybara__fake-proj__antiga.md capybara__capybara__fake-proj__antiga.md capybara__fake-proj__sem-original.md; do echo "$nome" > "$propria/$nome"; done
+for _ in 1 2; do
+    roda --no-pull
+    roda_script setup.sh
+done
+nomes="$(ls "$propria" | LC_ALL=C sort | tr '\n' ' ')"
+check "setup repetido: nao duplica memoria (${nomes})" test "$nomes" = "MEMORY.md capybara__fake-proj__sem-original.md capybara__minha.md fake-proj__a.md fake-proj__antiga.md minha.md "
+na_copia="$(git -C "$ORIGIN" ls-tree -r --name-only main -- backups/projects/capybara/memory)"
+check "sync: a copia consolidada nao volta pro GitHub" test -n "$(grep memory/minha.md <<< "$na_copia")" -a -z "$(grep __ <<< "$na_copia")"
+
 rm -rf "$MEM"
 rm "$CLAUDE_MD"
 roda_script memoria.sh ligar

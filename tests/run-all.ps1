@@ -17,6 +17,7 @@ $tests = @(
     'test-sync-dir.ps1',
     'test-sync-lock.ps1',
     'test-sync-conflito.ps1',
+    'test-sync-dois-pcs.ps1',
     'test-memoria.ps1',
     'test-memoria-pc-novo.ps1'
 )

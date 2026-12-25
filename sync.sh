@@ -4,6 +4,9 @@
 # Desligado neste PC (memoria.sh desligar): nao copia, nao commita e nao envia nada.
 # Mesma logica do sync.ps1. Idempotente. Loga em logs/sync.log.
 #
+# So apaga da copia o que este PC ja mandou e nao tem mais. A lista fica em ~/.claude/capybara-enviados.txt:
+# PC novo ou formatado nao tem a lista, entao nao apaga nada.
+#
 # Flags: --background --dry-run --no-pull --check-only (--pull-first ja eh o padrao)
 
 set -uo pipefail
@@ -19,6 +22,7 @@ LOGS_DIR="${REPO_ROOT}/logs"
 LOG_FILE="${LOGS_DIR}/sync.log"
 MEM_REPO="$(get_memory_repo "$REPO_ROOT")"
 BP_ROOT="${MEM_REPO}/backups/projects"
+ENVIADOS="${CLAUDE_HOME}/capybara-enviados.txt"
 mkdir -p "$LOGS_DIR"
 
 MODE="FG"
@@ -54,16 +58,31 @@ if [[ "$MODE" == "BG" && " $* " != *" --solto "* ]]; then
     exit 0
 fi
 
+ja_mandou() { grep -qsxF -- "$1" "$ENVIADOS"; }
+
+grava_enviados() {
+    [[ -d "$CLAUDE_HOME" ]] || return 0
+    if [[ -f "$ENVIADOS" ]]; then
+        awk 'FILENAME == ARGV[1] { vistas[$0]; next } { for (v in vistas) if (index($0, v) == 1) next; print }' "$PASTAS_VISTAS" "$ENVIADOS" >> "$ENVIADOS_AGORA"
+    fi
+    LC_ALL=C sort -u "$ENVIADOS_AGORA" > "${ENVIADOS}.novo" && mv -f "${ENVIADOS}.novo" "$ENVIADOS"
+}
+
 sync_dir() {
     local src="$1"
     local dst="$2"
     local dry="$3"
     local so_soma="${4:-0}"
+    local ignora="${5:-}"
     if [[ "$dry" != "1" ]]; then mkdir -p "$dst"; fi
     local changes=0
+    local pasta="${dst#"$MEM_REPO"/}/"
+    [[ "$so_soma" == "0" ]] && echo "$pasta" >> "$PASTAS_VISTAS"
     while IFS= read -r -d '' f; do
         local rel="${f#$src/}"
         local dstf="$dst/$rel"
+        [[ -n "$ignora" && "$rel" =~ $ignora ]] && continue
+        [[ "$so_soma" == "0" ]] && printf '%s\n' "${pasta}${rel}" >> "$ENVIADOS_AGORA"
         if [[ ! -f "$dstf" ]] || ! cmp -s "$f" "$dstf"; then
             if [[ "$dry" != "1" ]]; then
                 mkdir -p "$(dirname "$dstf")"
@@ -75,8 +94,7 @@ sync_dir() {
     if [[ "$so_soma" == "0" && -d "$dst" ]]; then
         while IFS= read -r -d '' f; do
             local rel="${f#$dst/}"
-            [[ "$rel" == "SOURCE.txt" ]] && continue
-            if [[ ! -f "$src/$rel" ]]; then
+            if [[ ! -f "$src/$rel" ]] && ja_mandou "${pasta}${rel}"; then
                 if [[ "$dry" != "1" ]]; then rm -f "$f"; fi
                 changes=$((changes + 1))
             fi
@@ -89,13 +107,16 @@ sync_file() {
     local src="$1"
     local dst="$2"
     local dry="$3"
+    local chave="${dst#"$MEM_REPO"/}"
+    echo "$chave" >> "$PASTAS_VISTAS"
     if [[ ! -f "$src" ]]; then
-        if [[ -f "$dst" ]]; then
+        if [[ -f "$dst" ]] && ja_mandou "$chave"; then
             if [[ "$dry" != "1" ]]; then rm -f "$dst"; fi
             echo 1; return
         fi
         echo 0; return
     fi
+    echo "$chave" >> "$ENVIADOS_AGORA"
     if [[ -f "$dst" ]] && cmp -s "$src" "$dst"; then
         echo 0; return
     fi
@@ -161,8 +182,11 @@ resolve_conflito() {
 }
 
 envia_pendente() {
-    [[ "$(git -C "$MEM_REPO" rev-list --count origin/main..HEAD 2>/dev/null || echo 0)" == "0" ]] && return 0
-    if ! git -C "$MEM_REPO" push origin main >/dev/null 2>&1; then
+    git -C "$MEM_REPO" rev-parse --verify -q HEAD >/dev/null || return 0
+    if git -C "$MEM_REPO" rev-parse --verify -q origin/main >/dev/null; then
+        [[ "$(git -C "$MEM_REPO" rev-list --count origin/main..HEAD)" == "0" ]] && return 0
+    fi
+    if ! git -C "$MEM_REPO" push origin HEAD:main >/dev/null 2>&1; then
         log "ERRO push (commit local mantido)"
         echo "[sync] Push falhou (commit local mantido)."
         return 1
@@ -179,6 +203,8 @@ if [[ "$PULL_FIRST" == "1" && "$DRY_RUN" == "0" && "$CHECK_ONLY" == "0" ]]; then
                 log "conflito com o GitHub: recomecei do origin/main, commits daqui guardados em ${guarda}"
                 echo "[sync] As memorias daqui e do GitHub mudaram ao mesmo tempo. Parti da versao do GitHub e copiei as daqui por cima."
                 echo "[sync] Os commits que so existiam aqui ficaram no ramo ${guarda} do capybara-memory."
+            elif ramos="$(git ls-remote --heads origin 2>/dev/null)" && [[ -z "$ramos" ]]; then
+                log "repositorio ainda vazio no GitHub"
             else
                 echo "[sync] pull --rebase falhou, continuando."
             fi
@@ -189,6 +215,9 @@ if [[ "$PULL_FIRST" == "1" && "$DRY_RUN" == "0" && "$CHECK_ONLY" == "0" ]]; then
 fi
 
 UPDATED=()
+PASTAS_VISTAS="$(mktemp)"
+ENVIADOS_AGORA="$(mktemp)"
+trap 'rm -f "$PASTAS_VISTAS" "$ENVIADOS_AGORA"' EXIT
 
 mapfile -t SCAN_ROOTS < <(read_scan_roots "$REPO_ROOT")
 
@@ -215,7 +244,9 @@ for ed in "$CLAUDE_PROJECTS"/{[A-Za-z]-,}-*/; do
 
     if [[ "$has_memory" == "1" ]]; then
         dst_memory="${BP_ROOT}/${proj_name}/memory"
-        changes="$(sync_dir "$src_memory" "$dst_memory" "$DRY_RUN" 1)"
+        consolidada=""
+        [[ "$is_self" == "1" ]] && consolidada="$(padrao_consolidada "$BP_ROOT")"
+        changes="$(sync_dir "$src_memory" "$dst_memory" "$DRY_RUN" 1 "$consolidada")"
         [[ "$changes" -gt 0 ]] && UPDATED+=("${proj_name}/memory (${changes} arquivos)")
         if [[ -n "$src_path" ]]; then
             src_meta="${BP_ROOT}/${proj_name}/SOURCE.txt"
@@ -268,8 +299,8 @@ for sub in skills agents commands; do
             [[ "$changes" -gt 0 ]] && UPDATED+=("global/${sub} (${changes} arquivos)")
         fi
     elif [[ -d "$dst" ]]; then
-        if [[ "$DRY_RUN" == "0" ]]; then rm -rf "$dst"; fi
-        UPDATED+=("global/${sub} (removido)")
+        changes="$(sync_dir "$src" "$dst" "$DRY_RUN")"
+        [[ "$changes" -gt 0 ]] && UPDATED+=("global/${sub} (removido)")
     fi
 done
 
@@ -291,6 +322,11 @@ if [[ "$DRY_RUN" == "1" ]]; then
         for u in "${UPDATED[@]}"; do echo "  - $u"; done
     fi
     exit 0
+fi
+
+grava_enviados
+if [[ ${#UPDATED[@]} -eq 0 && -n "$(git -C "$MEM_REPO" status --porcelain -- backups/ 2>/dev/null)" ]]; then
+    UPDATED+=("mudancas de um envio que parou antes do commit")
 fi
 
 if [[ ${#UPDATED[@]} -eq 0 ]]; then

@@ -119,6 +119,12 @@ $script:SourceIndexCache = @{}
 $script:ProjectNameCache = @{}
 $script:BackupDirsCache = @{}
 
+function Get-PadraoConsolidada([string]$bpRoot) {
+    $nomes = @(Get-ChildItem -LiteralPath $bpRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object { [regex]::Escape($_.Name) } | Sort-Object Length -Descending)
+    if ($nomes.Count -eq 0) { return '^$' }
+    return "^($($nomes -join '|'))__"
+}
+
 function Get-SourceIndex {
     param([string]$repoRoot)
     if ($script:SourceIndexCache.ContainsKey($repoRoot)) { return $script:SourceIndexCache[$repoRoot] }

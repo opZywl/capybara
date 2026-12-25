@@ -28,6 +28,8 @@ $base = Join-Path ([IO.Path]::GetTempPath()) ("capybara-syncdir-" + [guid]::NewG
 $src = Join-Path $base 'src'
 $dst = Join-Path $base 'dst'
 $antes = [datetime]::UtcNow.AddHours(-3)
+$memRepo = $base
+$lista = Join-Path $base 'enviados.txt'
 
 try {
     Write-Arq "$src\igual.md" 'mesmo conteudo'
@@ -51,6 +53,9 @@ try {
     Write-Arq "$dst\sobrando.md" 'so no backup'
     Write-Arq "$dst\SOURCE.txt" 'C:\algum\lugar'
     Write-Arq "$dst\.trash\y.md" 'lixo'
+    Write-Arq "$dst\de-outro-pc.md" 'nunca passou por aqui'
+    Write-Arq $lista "dst/sobrando.md`ndst/igual.md`nglobal/settings.json`noutra/pasta.md`n"
+    Read-Enviados $lista
 
     $travas = @(
         [IO.File]::Open("$src\travado-tamanho.md", 'Open', 'Read', 'None'),
@@ -74,9 +79,12 @@ try {
     $n = Sync-Dir $src $dst $false
     Check "real: conta 6 mudancas (veio $n)" ($n -eq 6)
     $esperado = @(Get-ChildItem $src -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' } | ForEach-Object { $_.FullName.Substring($src.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
-    $obtido = @(Get-ChildItem $dst -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' -and $_.Name -ne 'SOURCE.txt' } | ForEach-Object { $_.FullName.Substring($dst.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
+    $obtido = @(Get-ChildItem $dst -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' -and $_.Name -notin 'SOURCE.txt', 'de-outro-pc.md' } | ForEach-Object { $_.FullName.Substring($dst.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
     Check 'real: backup fica igual a origem' (($esperado -join '|') -eq ($obtido -join '|'))
-    Check 'real: preserva SOURCE.txt e .trash do backup' ((Test-Path "$dst\SOURCE.txt") -and (Test-Path "$dst\.trash\y.md"))
+    Check 'real: preserva SOURCE.txt, .trash e o que este PC nunca mandou' ((Test-Path "$dst\SOURCE.txt") -and (Test-Path "$dst\.trash\y.md") -and (Test-Path "$dst\de-outro-pc.md"))
+    Save-Enviados $lista
+    $anotado = [IO.File]::ReadAllText($lista)
+    Check 'lista: anota o que mandou, esquece o apagado e guarda as pastas que nao passaram agora' ($anotado -match '(?m)^dst/sub/dir/profundo\.md$' -and $anotado -notmatch 'sobrando' -and $anotado -match '(?m)^outra/pasta\.md$' -and $anotado -notmatch 'de-outro-pc')
     Check 'real: nao copia .staging' (-not (Test-Path "$dst\.staging"))
     $n = Sync-Dir $src $dst $false
     Check "real: segunda passada sem mudanca (veio $n)" ($n -eq 0)

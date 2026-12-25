@@ -62,6 +62,7 @@ restaurar_memorias() {
 
     COPIED=0
     SKIPPED=0
+    CONSOLIDADA="$(padrao_consolidada "${mem_repo}/backups/projects")" || CONSOLIDADA='^$'
     for proj_dir in "${mem_repo}/backups/projects/"*/; do
         proj="$(basename "$proj_dir")"
         mem_dir="${proj_dir}memory"
@@ -69,7 +70,7 @@ restaurar_memorias() {
             for f in "$mem_dir"/*.md; do
                 [[ -e "$f" ]] || continue
                 fname="$(basename "$f")"
-                [[ "$fname" == "MEMORY.md" ]] && continue
+                [[ "$fname" == "MEMORY.md" || "$fname" =~ $CONSOLIDADA ]] && continue
                 cp -f "$f" "${TARGET_MEMORY}/${proj}__${fname}"
                 COPIED=$((COPIED + 1))
             done
@@ -78,6 +79,19 @@ restaurar_memorias() {
         fi
     done
     echo "Copiados $COPIED arquivos de memoria ($SKIPPED projetos sem memoria)"
+
+    for f in "$TARGET_MEMORY"/*__*__*.md; do
+        [[ -e "$f" ]] || continue
+        resto="${f##*/}"
+        dono=""
+        voltas=0
+        while [[ "$resto" =~ $CONSOLIDADA ]]; do
+            dono="${BASH_REMATCH[1]}"
+            resto="${resto:${#BASH_REMATCH[0]}}"
+            voltas=$((voltas + 1))
+        done
+        if [[ "$voltas" -gt 1 && -f "${mem_repo}/backups/projects/${dono}/memory/${resto}" ]]; then rm -f "$f"; fi
+    done
 
     MEMORY_MD="${TARGET_MEMORY}/MEMORY.md"
     INDEX_TMP="$(mktemp)"
@@ -168,26 +182,25 @@ restaurar_memorias() {
     fi
 
     echo
-    echo "Restaurando skills/agents/commands per-projeto..."
+    echo "Restaurando memoria e skills/agents/commands per-projeto..."
     mapfile -t SCAN_ROOTS < <(read_scan_roots "$REPO_ROOT")
     restored=0
     for bp in "${mem_repo}/backups/projects/"*/; do
         proj="$(basename "$bp")"
-        target=""
-        src_file="${bp}SOURCE.txt"
-        if [[ -f "$src_file" ]]; then
-            cached="$(tr -d '\r\n' < "$src_file")"
-            if [[ -n "$cached" && -d "$cached" ]]; then
-                target="$cached"
-            fi
+        target="$(find_projeto_local "$proj" "${bp%/}" "${SCAN_ROOTS[@]}")" || continue
+
+        live="${CLAUDE_HOME}/projects/$(encode_name "$target")/memory"
+        n=0
+        while IFS= read -r -d '' f; do
+            [[ -e "${live}/${f##*/}" ]] && continue
+            mkdir -p "$live"
+            cp "$f" "${live}/${f##*/}"
+            n=$((n + 1))
+        done < <(find "${bp%/}/memory" -maxdepth 1 -type f -print0 2>/dev/null)
+        if [[ "$n" -gt 0 ]]; then
+            echo "  Restaurado: ${live#"$HOME"/} (${n} arquivos)"
+            restored=$((restored + 1))
         fi
-        if [[ -z "$target" ]]; then
-            for root in "${SCAN_ROOTS[@]}"; do
-                cand="${root}/${proj}"
-                if [[ -d "$cand" ]]; then target="$cand"; break; fi
-            done
-        fi
-        [[ -z "$target" ]] && continue
 
         for sub in skills agents commands; do
             src_sub="${bp%/}/${sub}"
@@ -199,7 +212,7 @@ restaurar_memorias() {
             restored=$((restored + 1))
         done
     done
-    [[ "$restored" -eq 0 ]] && echo "  (nenhum skill/agent/command per-projeto pra restaurar)"
+    [[ "$restored" -eq 0 ]] && echo "  (nada per-projeto pra restaurar)"
     if [[ "$GUARDADOS" -gt 0 ]]; then
         echo
         echo "${GUARDADOS} arquivo(s) deste PC eram diferentes do backup. A versao daqui ficou em ${GUARDA}"
@@ -228,7 +241,7 @@ fi
 
 echo
 echo "Ativando pre-commit hook..."
-if [[ -d "${REPO_ROOT}/hooks" ]]; then
+if [[ -d "${REPO_ROOT}/hooks" && -e "${REPO_ROOT}/.git" ]]; then
     (cd "$REPO_ROOT" && git config core.hooksPath "hooks") && \
         echo "  git config core.hooksPath = hooks"
 fi

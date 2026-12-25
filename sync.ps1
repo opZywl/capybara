@@ -5,6 +5,9 @@
 # Iteracao baseada em ~/.claude/projects/ (geral, em qualquer pasta e qualquer disco).
 # Source path descoberto via decoder (lib-paths.ps1). Chats via lib-chats.ps1.
 #
+# So apaga da copia o que este PC ja mandou e nao tem mais. A lista fica em ~/.claude/capybara-enviados.txt:
+# PC novo ou formatado nao tem a lista, entao nao apaga nada.
+#
 # Flags:
 #   --background    silencioso (pra hook)
 #   --dry-run       mostra o que faria sem copiar/commit
@@ -73,8 +76,11 @@ function Send-Pendente {
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        if ("$(& git rev-list --count origin/main..HEAD 2>$null)" -notmatch '^[1-9]') { return $true }
-        $pushOut = & git push origin main 2>&1
+        $null = & git rev-parse --verify --quiet HEAD 2>$null
+        if ($LASTEXITCODE -ne 0) { return $true }
+        $null = & git rev-parse --verify --quiet origin/main 2>$null
+        if ($LASTEXITCODE -eq 0 -and "$(& git rev-list --count origin/main..HEAD 2>$null)" -notmatch '^[1-9]') { return $true }
+        $pushOut = & git push origin HEAD:main 2>&1
         if ($LASTEXITCODE -eq 0) {
             Write-Log "push OK"
             return $true
@@ -87,6 +93,37 @@ function Send-Pendente {
         $ErrorActionPreference = $prev
         Pop-Location
     }
+}
+
+function Test-CommitParado {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { return [bool](& git -C $memRepo status --porcelain -- backups/ 2>$null) } finally { $ErrorActionPreference = $prev }
+}
+
+function Read-Enviados([string]$arquivo) {
+    $script:enviadosAntes = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $script:enviadosAgora = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $script:enviadosPastas = [System.Collections.Generic.List[string]]::new()
+    if (-not [System.IO.File]::Exists($arquivo)) { return }
+    foreach ($linha in [System.IO.File]::ReadAllLines($arquivo)) { if ($linha) { $null = $script:enviadosAntes.Add($linha) } }
+}
+
+function Save-Enviados([string]$arquivo) {
+    foreach ($chave in $script:enviadosAntes) {
+        $vista = $false
+        foreach ($pasta in $script:enviadosPastas) {
+            if ($chave.StartsWith($pasta, [StringComparison]::OrdinalIgnoreCase)) { $vista = $true; break }
+        }
+        if (-not $vista) { $null = $script:enviadosAgora.Add($chave) }
+    }
+    $linhas = [string[]]@($script:enviadosAgora)
+    [Array]::Sort($linhas, [StringComparer]::Ordinal)
+    [System.IO.File]::WriteAllText($arquivo, ($linhas -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+}
+
+function Get-ChaveCopia([string]$caminho) {
+    return $caminho.Substring($memRepo.Length).Trim('\', '/').Replace('\', '/')
 }
 
 function Get-FileSha256([string]$path) {
@@ -124,12 +161,16 @@ function Get-SyncFiles([string]$root) {
     return $files.ToArray()
 }
 
-function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false) {
+function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false, [string]$ignora = '') {
     if (-not $dry -and -not (Test-Path $dst)) { New-Item -ItemType Directory -Force -Path $dst | Out-Null }
     $changes = 0
+    $pasta = "$(Get-ChaveCopia $dst)/"
+    if (-not $addOnly) { $script:enviadosPastas.Add($pasta) }
     $srcFiles = @(Get-SyncFiles $src)
     foreach ($f in $srcFiles) {
         $rel = $f.FullName.Substring($src.Length).TrimStart('\','/')
+        if ($ignora -and $rel -match $ignora) { continue }
+        if (-not $addOnly) { $null = $script:enviadosAgora.Add($pasta + $rel.Replace('\', '/')) }
         $dstFile = [System.IO.Path]::Combine($dst, $rel)
         $needCopy = $true
         $dstInfo = [System.IO.FileInfo]::new($dstFile)
@@ -149,8 +190,7 @@ function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false) {
         $dstFiles = @(Get-SyncFiles $dst)
         foreach ($f in $dstFiles) {
             $rel = $f.FullName.Substring($dst.Length).TrimStart('\','/')
-            # Pular SOURCE.txt (metadata nossa, nao espelha source)
-            if ($rel -eq 'SOURCE.txt') { continue }
+            if (-not $script:enviadosAntes.Contains($pasta + $rel.Replace('\', '/'))) { continue }
             $srcFile = [System.IO.Path]::Combine($src, $rel)
             if (-not ([System.IO.File]::Exists($srcFile) -or [System.IO.Directory]::Exists($srcFile))) {
                 if (-not $dry) { Remove-Item $f.FullName -Force }
@@ -162,13 +202,16 @@ function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false) {
 }
 
 function Sync-File($src, $dst, [bool]$dry) {
+    $chave = Get-ChaveCopia $dst
+    $script:enviadosPastas.Add($chave)
     if (-not (Test-Path $src)) {
-        if (Test-Path $dst) {
+        if ((Test-Path $dst) -and $script:enviadosAntes.Contains($chave)) {
             if (-not $dry) { Remove-Item $dst -Force }
             return 1
         }
         return 0
     }
+    $null = $script:enviadosAgora.Add($chave)
     if (Test-Path $dst) {
         if (Test-SameFile ([System.IO.FileInfo]::new($src)) ([System.IO.FileInfo]::new($dst))) { return 0 }
     }
@@ -262,10 +305,13 @@ if ($pullFirst -and -not $dryRun -and -not $checkOnly) {
         $pullOut = & git pull --rebase --autostash origin main 2>&1
         $ec = $LASTEXITCODE
         $guarda = $null
+        $vazio = $false
         if ($ec -ne 0) {
             Write-Log "AVISO pull --rebase falhou (ec=$ec): $($pullOut -join ' | ')"
             $parado = @('rebase-merge', 'rebase-apply') | Where-Object { Test-Path -LiteralPath "$(& git rev-parse --git-path $_)" }
             if ($parado) { $guarda = Reset-Conflito }
+            $ramos = & git ls-remote --heads origin 2>$null
+            $vazio = $LASTEXITCODE -eq 0 -and -not $ramos
         }
         $ErrorActionPreference = $prev
         if ($ec -eq 0) {
@@ -274,6 +320,8 @@ if ($pullFirst -and -not $dryRun -and -not $checkOnly) {
             Write-Log "conflito com o GitHub: recomecei do origin/main, commits daqui guardados em $guarda"
             Write-Host "[sync] As memorias daqui e do GitHub mudaram ao mesmo tempo. Parti da versao do GitHub e copiei as daqui por cima." -ForegroundColor Yellow
             Write-Host "[sync] Os commits que so existiam aqui ficaram no ramo $guarda do capybara-memory." -ForegroundColor Yellow
+        } elseif ($vazio) {
+            Write-Log 'repositorio ainda vazio no GitHub'
         } else {
             Write-Host "[sync] pull --rebase falhou, continuando assim mesmo." -ForegroundColor Yellow
         }
@@ -284,6 +332,8 @@ $cfg = Read-SourcesConfig $repoRoot
 $chatProjects = @($cfg.chat_projects)
 $updated = @()
 $bpRoot = Join-Path $memRepo "backups\projects"
+$listaEnviados = Join-Path $claudeHome 'capybara-enviados.txt'
+Read-Enviados $listaEnviados
 
 $encodedDirs = @(Get-ChildItem $claudeProjects -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^[A-Za-z]--' })
 
@@ -305,7 +355,7 @@ foreach ($ed in $encodedDirs) {
     if ($hasMemory -and -not (Test-OtherMachineProject $info $bpRoot)) {
         $dstMemory = Join-Path $bpRoot "$projName\memory"
         $isNew = -not (Test-Path $dstMemory)
-        $changes = Sync-Dir $srcMemory $dstMemory $dryRun $true
+        $changes = Sync-Dir $srcMemory $dstMemory $dryRun $true $(if ($isSelf) { Get-PadraoConsolidada $bpRoot })
         if ($changes -gt 0) { $updated += "$projName/memory ($changes arquivos)" }
         if ($isNew -and -not $dryRun) {
             $newProjLog = Join-Path $logsDir "new-projects.log"
@@ -384,8 +434,8 @@ foreach ($sub in @('skills','agents','commands')) {
             if ($changes -gt 0) { $updated += "global/$sub ($changes arquivos)" }
         }
     } elseif (Test-Path $dst) {
-        if (-not $dryRun) { Remove-Item $dst -Recurse -Force }
-        $updated += "global/$sub (removido)"
+        $changes = Sync-Dir $src $dst $dryRun
+        if ($changes -gt 0) { $updated += "global/$sub (removido)" }
     }
 }
 
@@ -408,6 +458,9 @@ if ($dryRun) {
     }
     exit 0
 }
+
+if (Test-Path $claudeHome) { Save-Enviados $listaEnviados }
+if ($updated.Count -eq 0 -and (Test-CommitParado)) { $updated += 'mudancas de um envio que parou antes do commit' }
 
 if ($updated.Count -eq 0) {
     if (-not (Send-Pendente)) { exit 1 }

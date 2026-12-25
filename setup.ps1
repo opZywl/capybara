@@ -78,11 +78,13 @@ function Restore-Memorias {
     # Restore memoria do backup
     $copied = 0
     $skipped = 0
-    $projects = Get-ChildItem (Join-Path $memRepo "backups\projects") -Directory -ErrorAction SilentlyContinue
+    $bpRoot = Join-Path $memRepo "backups\projects"
+    $consolidada = Get-PadraoConsolidada $bpRoot
+    $projects = Get-ChildItem $bpRoot -Directory -ErrorAction SilentlyContinue
     foreach ($p in $projects) {
         $memDir = Join-Path $p.FullName "memory"
         if (Test-Path $memDir) {
-            Get-ChildItem $memDir -File | Where-Object { $_.Name -ne "MEMORY.md" } | ForEach-Object {
+            Get-ChildItem $memDir -File | Where-Object { $_.Name -ne "MEMORY.md" -and $_.Name -notmatch $consolidada } | ForEach-Object {
                 $newName = "$($p.Name)__$($_.Name)"
                 Copy-Item -Path $_.FullName -Destination (Join-Path $targetMemory $newName) -Force
                 $copied++
@@ -90,6 +92,23 @@ function Restore-Memorias {
         } else { $skipped++ }
     }
     Write-Host "Copiados $copied arquivos de memoria ($skipped projetos sem memoria)" -ForegroundColor Green
+
+    $repetidas = 0
+    foreach ($f in @(Get-ChildItem $targetMemory -File)) {
+        $resto = $f.Name
+        $dono = $null
+        $voltas = 0
+        while ($resto -match $consolidada) {
+            $dono = $Matches[1]
+            $resto = $resto.Substring($Matches[0].Length)
+            $voltas++
+        }
+        if ($voltas -gt 1 -and (Test-Path -LiteralPath (Join-Path $bpRoot "$dono\memory\$resto"))) {
+            [System.IO.File]::Delete("\\?\$($f.FullName)")
+            $repetidas++
+        }
+    }
+    if ($repetidas -gt 0) { Write-Host "Apagadas $repetidas copias repetidas de memoria" -ForegroundColor Green }
 
     # Gera MEMORY.md rico (com description de frontmatter, secoes por tipo + por projeto)
     $lines = @(
@@ -171,18 +190,28 @@ function Restore-Memorias {
 
     # Materializa arquivos Git LFS (chats grandes) antes do restore.
     # Sem isso, o restore copiaria o ponteiro LFS em vez do conteudo real.
-    Write-Host ""
-    Write-Host "Materializando arquivos Git LFS (chats grandes)..." -ForegroundColor Cyan
+    $atributos = Join-Path $memRepo '.gitattributes'
+    $usaLfs = (Test-Path -LiteralPath $atributos) -and (Get-Content -LiteralPath $atributos -Raw) -match 'filter=lfs'
     $lfsOk = $false
-    try { & git lfs version *> $null; $lfsOk = ($LASTEXITCODE -eq 0) } catch { $lfsOk = $false }
+    if ($usaLfs) {
+        Write-Host ""
+        Write-Host "Materializando arquivos Git LFS (chats grandes)..." -ForegroundColor Cyan
+        try { & git lfs version *> $null; $lfsOk = ($LASTEXITCODE -eq 0) } catch { $lfsOk = $false }
+    }
     if ($lfsOk) {
         Push-Location $memRepo
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         try {
             & git lfs install --skip-repo 2>&1 | Out-Null
             & git lfs pull 2>&1 | Out-Null
-            Write-Host "  git lfs pull OK" -ForegroundColor Green
-        } finally { Pop-Location }
-    } else {
+            if ($LASTEXITCODE -eq 0) { Write-Host "  git lfs pull OK" -ForegroundColor Green }
+            else { Write-Host "  AVISO: o git lfs pull falhou. Se algum chat grande vier como ponteiro, rode git lfs pull em $memRepo" -ForegroundColor Yellow }
+        } finally {
+            $ErrorActionPreference = $prev
+            Pop-Location
+        }
+    } elseif ($usaLfs) {
         Write-Host "  AVISO: git-lfs nao instalado. Chats grandes virao como ponteiro." -ForegroundColor Yellow
         Write-Host "         Instale: winget install GitHub.GitLFS  e depois rode git lfs pull em $memRepo" -ForegroundColor Yellow
     }
@@ -290,7 +319,7 @@ if (Get-Command Install-CapybaraCommandDiscovery -ErrorAction SilentlyContinue) 
 Write-Host ""
 Write-Host "Ativando pre-commit hook..." -ForegroundColor Cyan
 $hooksPath = Join-Path $repoRoot "hooks"
-if (Test-Path $hooksPath) {
+if ((Test-Path $hooksPath) -and (Test-Path (Join-Path $repoRoot '.git'))) {
     Push-Location $repoRoot
     try {
         & git config core.hooksPath "hooks" 2>&1 | Out-Null

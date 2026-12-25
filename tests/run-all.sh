@@ -11,6 +11,7 @@ TESTS=(
     "test-doctor.sh"
     "test-pre-commit.sh"
     "test-sync-sh.sh"
+    "test-sync-dois-pcs.sh"
     "test-memoria-sh.sh"
 )
 
