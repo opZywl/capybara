@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: gerenciador de contas instalado pelo Python da Microsoft Store
+
+- O widget não olhava a pasta onde esse Python guarda os programas, e as contas
+  ficavam sem leitura. Agora ele acha.
+
 ### Corrigido: os botões de trocar dizem o que aconteceu
 
 - **Ir para a conta com mais folga**, **Rotacionar para a próxima** e **Próxima

@@ -596,7 +596,6 @@ Use só contas suas e veja o que os termos da Anthropic dizem para o seu plano.
 - **Aparece "Sem conta configurada":** ainda falta guardar a primeira conta. É o passo 1 dos [primeiros passos](#primeiros-passos).
 - **Fica em "Esperando a primeira leitura":** o [selo](#contas) ao lado do nome da conta diz o que houve.
 - **O widget diz "Gerenciador de contas não encontrado nesta máquina", o terminal diz "No module named claude_swap" ou o `capybara.cmd` diz que a instalação do cswap falhou:** falta o Python, ele foi instalado depois do capybara ou é mais antigo que o 3.12. Confira com `python --version` e, se precisar, rode `winget install Python.Python.3.13`. Depois feche o widget pelo **Sair** da bandeja e rode `.\capybara.cmd` em um terminal novo.
-- **As contas aparecem "sem leitura" e clicar não troca:** o Python da Microsoft Store guarda o gerenciador em uma pasta que o widget não olha. Rode `winget install Python.Python.3.13`, abra outro terminal, feche o widget pelo **Sair** e rode `.\capybara.cmd`.
 - **A porcentagem está diferente da do Claude:** é a leitura anterior. Ela se atualiza em alguns minutos.
 - **A conta aparece como token morto:** entre com ela no Claude Code (`/login`) e clique em **Adicionar a conta logada agora**. O apelido e o lugar na lista continuam.
 - **A troca automática não troca:** a linha **atividade** diz o motivo. Em geral as outras contas também estão perto do limite, ou foram tiradas da rotação.

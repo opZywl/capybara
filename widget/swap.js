@@ -434,17 +434,22 @@ function ehArquivo(p) {
   }
 }
 function pastasDoBin() {
-  const pastas = []
-  const emCadaPython = (raiz, sub) => {
+  const emCada = (raiz, sub, comeco = '') => {
     try {
-      for (const d of fs.readdirSync(raiz)) pastas.push(path.join(raiz, d, sub))
-    } catch {}
+      return fs.readdirSync(raiz).filter((d) => d.startsWith(comeco)).map((d) => path.join(raiz, d, sub))
+    } catch {
+      return []
+    }
   }
-  if (process.env.APPDATA) emCadaPython(path.join(process.env.APPDATA, 'Python'), 'Scripts')
-  for (const d of String(process.env.PATH || '').split(path.delimiter)) pastas.push(d.replace(/"/g, ''))
-  pastas.push(path.join(os.homedir(), '.local', 'bin'))
-  emCadaPython(path.join(os.homedir(), 'Library', 'Python'), 'bin')
-  return pastas.filter((d) => path.isAbsolute(d))
+  const { APPDATA = '', LOCALAPPDATA = '', PATH = '' } = process.env
+  const daLoja = emCada(path.join(LOCALAPPDATA, 'Packages'), path.join('LocalCache', 'local-packages'), 'PythonSoftwareFoundation.Python.')
+  return [
+    ...emCada(path.join(APPDATA, 'Python'), 'Scripts'),
+    ...daLoja.flatMap((d) => emCada(d, 'Scripts')),
+    ...PATH.split(path.delimiter).map((d) => d.replace(/"/g, '')),
+    path.join(os.homedir(), '.local', 'bin'),
+    ...emCada(path.join(os.homedir(), 'Library', 'Python'), 'bin'),
+  ].filter((d) => path.isAbsolute(d))
 }
 let binAchado = null
 function achaBin() {

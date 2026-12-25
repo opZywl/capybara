@@ -135,6 +135,10 @@ const achaEm = (dir) => {
 }
 check('programa numa pasta do PATH', achaEm(bin))
 check('programa posto pelo pip no Windows, mesmo fora do PATH', achaEm(path.join(process.env.APPDATA, 'Python', 'Python313', 'Scripts')))
+check(
+  'programa posto pelo pip do Python da Microsoft Store',
+  achaEm(path.join(process.env.LOCALAPPDATA, 'Packages', 'PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0', 'LocalCache', 'local-packages', 'Python313', 'Scripts')),
+)
 check('programa em ~/.local/bin, que so entra no PATH no proximo login', achaEm(path.join(tmp, '.local', 'bin')))
 check('programa posto pelo pip no macOS', achaEm(path.join(tmp, 'Library', 'Python', '3.13', 'bin')))
 const seqInteira = fs.readFileSync(path.join(root, 'sequence.json'))
