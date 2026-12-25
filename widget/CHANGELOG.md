@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: importar contas
+
+- A tela dizia "contas importadas" mesmo quando nenhuma tinha entrado. Agora ela
+  diz quantas entraram, quantas já estavam aqui e o que fazer em seguida.
+
 ### Corrigido: compactar com um painel aberto
 
 - O painel ficava espremido na janela pequena. Agora ele some e volta igual

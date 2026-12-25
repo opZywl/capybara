@@ -259,6 +259,18 @@ async function recusa(nome, acao, payload) {
   await esperado('exportar uma conta completa', 'export', { id: 2, completo: true }, ['export', 'C:\\tmp\\contas.capybara', '--full', '--account', '2'])
   await esperado('importar', 'import', {}, ['import', 'C:\\tmp\\contas.capybara'])
   await esperado('importar sobrescrevendo', 'import', { sobrescrever: true }, ['import', 'C:\\tmp\\contas.capybara', '--force'])
+  const importou = (novas, trocadas, puladas, resto = '') => ({ stdout: '', stderr: `Done: ${novas} imported, ${trocadas} overwritten, ${puladas} skipped${resto}\n` })
+  lidasFake = { ...lidasFake, activeNumber: null }
+  await diz('importar em um PC novo: diz quantas entraram e o que fazer agora', 'import', {}, importou(2, 0, 0), true, /^2 contas novas\. Nenhuma conta em uso; clique no nome de uma/)
+  lidasFake = { ...lidasFake, activeNumber: 1 }
+  await diz('parte ja estava aqui: conta separado', 'import', {}, importou(1, 0, 2), true, /^1 conta nova, 2 já estavam aqui$/)
+  await diz('todas ja estavam aqui: nada mudou, e diz como trocar o login', 'import', {}, importou(0, 0, 2), false, /^nada mudou: as contas do arquivo já estão aqui\..*"Sobrescrever contas que já existem"$/)
+  await diz('login trocado porque o daqui tinha morrido', 'import', {}, importou(0, 0, 0, ', 1 replaced (dead token)'), true, /^1 com o login atualizado$/)
+  loginFake = 'sem-login'
+  await diz('login novo da conta em uso: diz pra clicar nela', 'import', { sobrescrever: true }, importou(0, 2, 0), true, /^2 com o login atualizado\. Clique em zywl para usar o login importado$/)
+  loginFake = 'outra'
+  await diz('arquivo sem conta nenhuma', 'import', {}, importou(0, 0, 0), false, /nenhuma conta/)
+  await diz('arquivo que o cswap recusa', 'import', {}, { ok: false, code: 1, stdout: '', stderr: 'Error: motivo do cswap' }, false, /motivo do cswap/)
   check(
     'o arquivo sugerido no export e .capybara, nao .cswap',
     /contas\.capybara$/.test(electronFake.__saveDefault || '') && !/\.cswap$/.test(electronFake.__saveDefault || ''),

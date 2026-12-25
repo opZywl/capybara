@@ -424,6 +424,26 @@ function semContaEmUso() {
     ? 'a conta que está no Claude Code ainda não foi guardada aqui; adicione ela antes'
     : 'nenhuma conta em uso; clique no nome de uma para entrar com ela'
 }
+const quantas = (n, uma, varias) => (n ? [`${n} ${n === 1 ? uma : varias}`] : [])
+function recadoDoImport(r) {
+  const feito = r.ok && /Done: (\d+) imported, (\d+) overwritten, (\d+) skipped(?:, (\d+) replaced)?/.exec(r.stderr)
+  if (!feito) return done('contas importadas', r)
+  const [novas, trocadas, puladas, mortas] = feito.slice(1).map((n) => Number(n || 0))
+  const atualizadas = trocadas + mortas
+  if (!novas && !atualizadas) {
+    if (!puladas) return fail('o arquivo não tem nenhuma conta')
+    return fail('nada mudou: as contas do arquivo já estão aqui. Para trocar o login delas, marque "Sobrescrever contas que já existem"')
+  }
+  const partes = [
+    ...quantas(novas, 'conta nova', 'contas novas'),
+    ...quantas(atualizadas, 'com o login atualizado', 'com o login atualizado'),
+    ...quantas(puladas, 'já estava aqui', 'já estavam aqui'),
+  ]
+  const { activeNumber } = swap.readAccounts()
+  const chegouLogin = swap.loginDaConta(activeNumber) === 'sem-login'
+  const agora = semContaEmUso() || (chegouLogin ? `clique em ${nomeDa(activeNumber)} para usar o login importado` : '')
+  return { ok: true, message: `${partes.join(', ')}${agora ? `. ${agora[0].toUpperCase()}${agora.slice(1)}` : ''}` }
+}
 const SO_COM_CONTA_EM_USO = new Set(['auto-once', 'auto-dry', 'renew-all', 'renew-force', 'renew-dry', 'renew-sync'])
 
 const AUTO_RECENTE_MS = 5000
@@ -680,7 +700,7 @@ async function swapAction(action, payload = {}) {
       if (r.canceled || !r.filePaths.length) return { ok: true, message: 'importacao cancelada' }
       const args = ['import', r.filePaths[0]]
       if (payload.sobrescrever) args.push('--force')
-      return done('contas importadas', await swap.run(args))
+      return recadoDoImport(await swap.run(args))
     }
     case 'map': {
       if (!IDENT.test(id)) return fail('conta invalida')
