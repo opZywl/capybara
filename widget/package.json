@@ -32,7 +32,7 @@
   "author": "Vitória Silva — Data System",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^42.8.0",
+    "electron": "^42.11.16",
     "electron-builder": "^26.15.3"
   },
   "build": {
