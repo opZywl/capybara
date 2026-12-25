@@ -1,0 +1,69 @@
+{
+  "name": "capybara",
+  "version": "1.0.0",
+  "description": "Widget de desktop do capybara: uso do Claude e controle do claude-swap",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "npm run test:parity && npm run test:pacote && npm run test:usage && npm run test:tick && npm run test:envios && npm run test:janela && npm run test:swap && npm run test:swap-cache && npm run test:swap-custo && npm run test:renew && npm run test:renew-cmd && npm run test:log && npm run test:actions && npm run test:capy && npm run test:autostart && npm run test:instancia && npm run test:bandeja && npm run test:auto && npm run test:pull && npm run test:scan && npm run test:smoke",
+    "test:parity": "node test/bridge-parity.js",
+    "test:pacote": "node test/pacote.js",
+    "test:usage": "node test/usage.js",
+    "test:tick": "node test/tick.js",
+    "test:envios": "node test/envios.js",
+    "test:janela": "node test/janela.js",
+    "test:swap": "node test/swap-read.js",
+    "test:swap-cache": "node test/swap-cache.js",
+    "test:swap-custo": "node test/swap-custo.js",
+    "test:renew": "node test/renew.js",
+    "test:renew-cmd": "node test/renew-cmd.js",
+    "test:actions": "node test/actions.js",
+    "test:capy": "node test/capy.js",
+    "test:autostart": "node test/autostart.js",
+    "test:instancia": "node test/instancia.js",
+    "test:bandeja": "node test/bandeja.js",
+    "test:auto": "node test/auto-unico.js",
+    "test:log": "node test/log.js",
+    "test:pull": "node test/git-pull.js",
+    "test:scan": "node test/git-scan.js",
+    "test:smoke": "node test/smoke/run.js",
+    "dist:win": "npx electron-builder --win zip"
+  },
+  "author": "Vitória Silva — Data System",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^42.8.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.opzywl.capybara",
+    "productName": "Capybara",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "usage.js",
+      "swap.js",
+      "git.js",
+      "capy.js",
+      "autostart.js",
+      "raiz.js",
+      "renew.js",
+      "config.json",
+      "renderer/**",
+      "icon.png",
+      "CHANGELOG.md"
+    ],
+    "extraResources": [
+      "capybara.ico"
+    ],
+    "win": {
+      "target": "zip",
+      "icon": "icon.png",
+      "signAndEditExecutable": true
+    }
+  },
+  "productName": "Capybara"
+}

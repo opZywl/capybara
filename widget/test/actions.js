@@ -1,0 +1,238 @@
+// Confere o argv que cada acao do painel monta pro cswap.
+//
+// NADA e executado: o `swap` real e trocado por um dublê que so anota os
+// argumentos. Nenhuma conta e criada, trocada ou removida por este teste.
+const Module = require('node:module')
+const path = require('node:path')
+const fs = require('node:fs')
+const os = require('node:os')
+const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-actions-'))
+process.env.CLAUDE_CONFIG_DIR = dados
+let pastaDados = null
+
+const chamadas = []
+let ultimoAuto = null
+const mexidos = []
+const AUTO_PARADO = { running: false, incerto: false, pid: null, threshold: null, strategy: null, mine: false }
+let autoFake = { ...AUTO_PARADO }
+const swapFake = {
+  isPresent: () => true,
+  readAccounts: () => ({ activeNumber: 1, accounts: [], nextPollMs: null, staleCache: false }),
+  readSettings: async () => ({
+    path: 'settings.json',
+    values: {
+      'autoswitch.threshold': { value: 85, isSet: true },
+      'autoswitch.strategy': { value: 'consume-first', isSet: true },
+      'autoswitch.intervalSeconds': { value: 15, isSet: true },
+    },
+  }),
+  esqueceAjustes: () => mexidos.push('esquece'),
+  anotaAjuste: (k, v) => mexidos.push(`anota ${k}=${v}`),
+  voltaAoPadrao: (k) => mexidos.push(`volta ${k}`),
+  ajustesConhecidos: () => null,
+  readVersion: async () => '0.25.0b1',
+  readMappings: () => [],
+  detectAuto: async () => ({ ...autoFake }),
+  temSaidaAoVivo: () => false,
+  invalidateAuto: () => {},
+  startAuto: (o) => {
+    ultimoAuto = o
+    return { pid: 4242, args: ['auto', '--threshold', String(o.threshold), '--strategy', o.strategy] }
+  },
+  stopAuto: async () => 1,
+  refresh: () => {},
+  setStateDir: (d) => (pastaDados = d),
+  backupRoot: () => 'raiz',
+  run: async (args, opts) => {
+    chamadas.push({ args, opts: opts || null })
+    return { ok: true, code: 0, stdout: 'ok', stderr: '' }
+  },
+  runJson: async () => ({ ok: true, data: null, error: null }),
+}
+
+let handler = null
+const electronFake = {
+  app: {
+    whenReady: () => new Promise(() => {}),
+    requestSingleInstanceLock: () => true,
+    setPath() {},
+    setLoginItemSettings() {},
+    quit() {},
+    on() {},
+  },
+  BrowserWindow: function () {},
+  ipcMain: {
+    on() {},
+    handle: (canal, fn) => {
+      if (canal === 'swap-action') handler = fn
+    },
+  },
+  screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }) },
+  Notification: function () {},
+  shell: { openExternal() {} },
+  dialog: {
+    showSaveDialog: async (_j, o) => {
+      electronFake.__saveDefault = o && o.defaultPath
+      return { canceled: false, filePath: 'C:\\tmp\\contas.capybara' }
+    },
+    showOpenDialog: async (_j, o) => {
+      electronFake.__openFilters = ((o && o.filters) || []).flatMap((f) => f.extensions || [])
+      return { canceled: false, filePaths: ['C:\\tmp\\contas.capybara'] }
+    },
+  },
+}
+electronFake.Notification.isSupported = () => false
+
+const carregar = Module._load
+Module._load = function (pedido, pai, principal) {
+  if (pedido === 'electron') return electronFake
+  if (pedido === './swap') return swapFake
+  if (pedido === './autostart') return new Proxy({ instalado: () => true, noDesktop: () => true }, { get: (alvo, chave) => (chave in alvo ? alvo[chave] : () => {}) })
+  return carregar.apply(this, arguments)
+}
+require(path.join(__dirname, '..', 'main.js'))
+Module._load = carregar
+
+const results = []
+const check = (nome, ok) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${nome}`)
+
+async function argv(acao, payload) {
+  chamadas.length = 0
+  const r = await handler({}, acao, payload || {})
+  return { r, args: chamadas.map((c) => c.args), stdin: chamadas.map((c) => c.opts && c.opts.stdin) }
+}
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+async function esperado(nome, acao, payload, args) {
+  const v = await argv(acao, payload)
+  check(`${nome} -> ${args.join(' ')}`, igual(v.args[0], args))
+}
+async function recusa(nome, acao, payload) {
+  const v = await argv(acao, payload)
+  check(`${nome} recusado sem chamar o cswap`, v.r.ok === false && v.args.length === 0)
+}
+
+;(async () => {
+  if (!handler) {
+    console.error('FALHOU  main.js nao registrou o handler swap-action')
+    process.exit(1)
+  }
+
+  await esperado('trocar de conta', 'switch', { id: 2 }, ['switch', '2'])
+  await esperado('conta com mais folga', 'switch-best', {}, ['switch', '--strategy', 'best'])
+  await esperado('rotacionar', 'switch-rotate', {}, ['switch'])
+  await esperado('proxima disponivel', 'switch-next', {}, ['switch', '--strategy', 'next-available'])
+  await esperado('trocar slots', 'slots-swap', { id: 1, outro: 2 }, ['swap', '1', '2'])
+  await esperado('mover de slot', 'move', { id: 2, slot: 5 }, ['move', '2', '5'])
+  await esperado('tirar da rotacao', 'disable', { id: 2 }, ['disable', '2'])
+  await esperado('voltar pra rotacao', 'enable', { id: 2 }, ['enable', '2'])
+  await esperado('definir apelido', 'alias-set', { id: 2, name: 'dev' }, ['alias', '2', 'dev'])
+  await esperado('tirar apelido', 'alias-unset', { id: 2 }, ['alias', '2', '--unset'])
+
+  // So o argv: o dublê nao executa nada, nenhuma conta e removida.
+  const rem = await argv('remove', { id: 9 })
+  check('remover monta o argv certo e responde a confirmacao no stdin', igual(rem.args[0], ['remove', '9']) && rem.stdin[0] === 'y\n')
+
+  await esperado('adicionar conta logada', 'add', { alias: 'nova', slot: 3 }, ['add', '--alias', 'nova', '--slot', '3'])
+  await esperado('adicionar sem opcoes', 'add', {}, ['add'])
+  await esperado(
+    'registrar token',
+    'add-token',
+    { token: 'sk-ant-abc', alias: 'api', slot: 4, email: 'a@b.com' },
+    ['add-token', 'sk-ant-abc', '--alias', 'api', '--slot', '4', '--email', 'a@b.com'],
+  )
+
+  await esperado('checar agora', 'auto-once', {}, ['auto', '--once'])
+  await esperado('simular', 'auto-dry', {}, ['auto', '--once', '--dry-run'])
+  await esperado('gravar ajuste', 'config-set', { key: 'autoswitch.threshold', value: 85 }, ['config', 'set', 'autoswitch.threshold', '85'])
+  await esperado('gravar estrategia', 'config-set', { key: 'autoswitch.strategy', value: 'consume-first' }, ['config', 'set', 'autoswitch.strategy', 'consume-first'])
+  await esperado('ligar reserva semanal', 'config-set', { key: 'autoswitch.weeklyReserve', value: true }, ['config', 'set', 'autoswitch.weeklyReserve', 'true'])
+  await esperado('desligar reserva semanal', 'config-set', { key: 'autoswitch.weeklyReserve', value: false }, ['config', 'set', 'autoswitch.weeklyReserve', 'false'])
+  await esperado('gravar tema', 'config-set', { key: 'ui.theme', value: 'dark' }, ['config', 'set', 'ui.theme', 'dark'])
+  await esperado('voltar ao padrao', 'config-unset', { key: 'autoswitch.model' }, ['config', 'unset', 'autoswitch.model'])
+  await esperado('diagnostico de tokens', 'token-status', {}, ['list', '--token-status'])
+  await esperado('atualizar cswap', 'upgrade', {}, ['upgrade'])
+
+  await esperado('exportar tudo', 'export', {}, ['export', 'C:\\tmp\\contas.capybara'])
+  await esperado('exportar uma conta completa', 'export', { id: 2, completo: true }, ['export', 'C:\\tmp\\contas.capybara', '--full', '--account', '2'])
+  await esperado('importar', 'import', {}, ['import', 'C:\\tmp\\contas.capybara'])
+  await esperado('importar sobrescrevendo', 'import', { sobrescrever: true }, ['import', 'C:\\tmp\\contas.capybara', '--force'])
+  check(
+    'o arquivo sugerido no export e .capybara, nao .cswap',
+    /contas\.capybara$/.test(electronFake.__saveDefault || '') && !/\.cswap$/.test(electronFake.__saveDefault || ''),
+    electronFake.__saveDefault,
+  )
+  check(
+    'mas abrir ainda aceita .cswap, pra quem exportou antes',
+    (electronFake.__openFilters || []).includes('cswap') && (electronFake.__openFilters || []).includes('capybara'),
+    JSON.stringify(electronFake.__openFilters),
+  )
+
+  await esperado('mapear pasta', 'map', { id: 2 }, ['map', '2', 'C:\\tmp\\contas.capybara'])
+  await esperado('desmapear', 'unmap', { dir: 'C:\\projeto' }, ['unmap', 'C:\\projeto'])
+
+  // ligar/parar o auto nao passa pelo run(): e processo destacado
+  const lig = await argv('auto-start', {})
+  check('ligar auto usa startAuto com o que esta gravado', lig.r.ok && /85/.test(lig.r.message || '') === false && lig.args.length === 0)
+  check(
+    `o auto sobe com limite, estrategia e intervalo gravados (${JSON.stringify(ultimoAuto)})`,
+    ultimoAuto &&
+      ultimoAuto.threshold === 85 &&
+      ultimoAuto.strategy === 'consume-first' &&
+      ultimoAuto.interval === 15,
+  )
+  const par = await argv('auto-stop', {})
+  check('parar auto usa stopAuto', par.r.ok && par.args.length === 0)
+
+  autoFake = { ...AUTO_PARADO, running: true, pid: 777 }
+  ultimoAuto = null
+  const jaLigado = await argv('auto-start', {})
+  check('ligar com o auto ja rodando nao sobe um segundo', jaLigado.r.ok === true && ultimoAuto === null)
+  autoFake = { ...AUTO_PARADO, incerto: true }
+  const semConferir = await argv('auto-start', {})
+  check('ligar sem conseguir conferir os processos nao sobe as cegas', semConferir.r.ok === false && ultimoAuto === null)
+  autoFake = { ...AUTO_PARADO }
+
+  await recusa('apelido com espaco', 'alias-set', { id: 1, name: 'meu apelido' })
+  await recusa('apelido so de numero', 'alias-set', { id: 1, name: '42' })
+  await recusa('conta com caractere estranho', 'switch', { id: 'a; rm -rf /' })
+  await recusa('slot fora da faixa', 'move', { id: 1, slot: 0 })
+  await recusa('chave de config desconhecida', 'config-set', { key: 'autoswitch.qualquer', value: 1 })
+  await recusa('threshold abaixo do minimo', 'config-set', { key: 'autoswitch.threshold', value: 10 })
+  await recusa('estrategia invalida', 'config-set', { key: 'autoswitch.strategy', value: 'roleta' })
+  await recusa('token com espaco', 'add-token', { token: 'sk ant' })
+  await recusa('acao inexistente', 'nao-existe', {})
+
+  const mexeu = async (acao, payload) => {
+    const antes = mexidos.length
+    await argv(acao, payload)
+    return mexidos.slice(antes).join(' | ')
+  }
+  const gravou = await mexeu('config-set', { key: 'autoswitch.threshold', value: 85 })
+  check('gravar ajuste anota o valor gravado nos ajustes guardados', gravou === 'anota autoswitch.threshold=85', gravou)
+  const voltou = await mexeu('config-unset', { key: 'autoswitch.model' })
+  check('voltar ao padrao anota o padrao', voltou === 'volta autoswitch.model', voltou)
+  check('atualizar o cswap esquece os ajustes guardados (o padrao pode mudar)', (await mexeu('upgrade', {})) === 'esquece')
+  check('trocar de conta nao mexe nos ajustes guardados', (await mexeu('switch', { id: 2 })) === '')
+
+  const st = await argv('state', {})
+  check(
+    'state devolve contas, ajustes, auto, versao e pastas',
+    st.r.ok &&
+      st.r.state &&
+      st.r.state.present &&
+      st.r.state.accounts &&
+      st.r.state.settings &&
+      st.r.state.auto &&
+      st.r.state.versao === '0.25.0b1' &&
+      Array.isArray(st.r.state.mappings),
+  )
+
+  check('o teste usa a pasta temporaria, nao o ~/.capybara de verdade', pastaDados === path.join(dados, 'capybara'))
+  fs.rmSync(dados, { recursive: true, force: true })
+
+  console.log(results.join('\n'))
+  const falhas = results.filter((r) => r.startsWith('FALHOU')).length
+  console.log(`\n${results.length - falhas}/${results.length} passaram`)
+  process.exit(falhas ? 1 : 0)
+})()

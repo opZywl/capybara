@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Capybara</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="state-idle">
+    <div id="card">
+      <div id="topbar">
+        <button id="brand" title="lucas-lima.xyz">capybara</button>
+      <div id="controls">
+        <button id="capybtn" title="Comandos do capybara: sync, memoria, skills, diagnostico">
+          <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+            <path d="M4 7l8-4 8 4v10l-8 4-8-4z M4 7l8 4 8-4 M12 11v10" />
+          </svg>
+        </button>
+        <button id="gitbtn" title="Repositorios: ver atrasados e dar git pull">
+          <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+            <path d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.96 0-1.32.47-2.39 1.24-3.23-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 016 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18.77.84 1.24 1.91 1.24 3.23 0 4.63-2.81 5.65-5.49 5.95.43.37.82 1.1.82 2.22v3.29c0 .32.21.7.83.58C20.56 22.29 24 17.79 24 12.5 24 5.87 18.63.5 12 .5z" />
+          </svg>
+        </button>
+        <button id="swapbtn" title="Contas e troca autom&#225;tica">
+          <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+            <path d="M4 8h13 M14 5l3 3-3 3 M20 16H7 M10 13l-3 3 3 3" />
+          </svg>
+        </button>
+        <button id="gear" title="Configurações">⚙</button>
+        <button id="usage" title="Abrir página de uso">
+          <svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true">
+            <path d="M6 18 L18 6 M10 6 H18 V14" />
+          </svg>
+        </button>
+        <button id="min" title="Minimizar / expandir">
+          <span class="ic-min">–</span>
+          <svg class="ic-max" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 9V5h4 M15 5h4v4 M5 15v4h4 M19 15v4h-4" />
+          </svg>
+        </button>
+        <button id="bandeja" title="Esconder na bandeja">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v10 M8 11l4 4 4-4 M4 19h16" />
+          </svg>
+        </button>
+        <button id="close" title="Fechar">×</button>
+      </div>
+      </div>
+      <div id="account-chip" hidden>
+        <span class="ac-dot"></span>
+        <span id="ac-email"></span>
+        <span id="ac-plan" class="plan-badge" hidden></span>
+      </div>
+
+      <!-- Claude pixel pet -->
+      <div id="stage">
+        <!-- reusable gear shape -->
+        <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+          <defs>
+            <g id="gear-unit">
+              <g id="gear-teeth">
+                <rect x="10.5" y="0.5" width="3" height="5" rx="0.5" />
+                <rect x="10.5" y="18.5" width="3" height="5" rx="0.5" />
+                <rect x="0.5" y="10.5" width="5" height="3" rx="0.5" />
+                <rect x="18.5" y="10.5" width="5" height="3" rx="0.5" />
+              </g>
+              <use href="#gear-teeth" transform="rotate(45 12 12)" />
+              <circle cx="12" cy="12" r="7.5" />
+              <circle cx="12" cy="12" r="2.6" fill="#0a0706" />
+            </g>
+          </defs>
+        </svg>
+        <!-- loose gears turning on the ground behind the pet (settings only) -->
+        <svg id="gears" viewBox="0 0 216 135" preserveAspectRatio="none">
+          <g transform="translate(150 118) scale(1.35)">
+            <g>
+              <use href="#gear-unit" x="-12" y="-12" />
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3s" repeatCount="indefinite" />
+            </g>
+          </g>
+          <g transform="translate(188 124) scale(0.78)">
+            <g>
+              <use href="#gear-unit" x="-12" y="-12" />
+              <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="2.3s" repeatCount="indefinite" />
+            </g>
+          </g>
+          <g transform="translate(118 125) scale(0.6)">
+            <g>
+              <use href="#gear-unit" x="-12" y="-12" />
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.8s" repeatCount="indefinite" />
+            </g>
+          </g>
+        </svg>
+        <svg id="scene" viewBox="0 0 216 135" preserveAspectRatio="none"></svg>
+        <!-- editing mode: a coding desk (laptop + coffee + plant) behind the pet -->
+        <svg id="desk" viewBox="0 0 216 135" preserveAspectRatio="none">
+          <rect class="dk-desk" x="4" y="113" width="208" height="3" />
+          <!-- laptop (shrunk + shifted right for breathing room) -->
+          <g class="dk-laptop" transform="translate(49 28) scale(0.7)">
+          <rect class="dk-screen" x="110" y="64" width="66" height="48" rx="3" />
+          <rect class="dk-glass" x="114" y="68" width="58" height="40" rx="2" />
+          <polygon class="dk-deck2" points="106,110 180,110 190,121 96,121" />
+          <rect class="dk-keys" x="112" y="112" width="7" height="2.4" rx="0.5" />
+          <rect class="dk-keys" x="121" y="112" width="7" height="2.4" rx="0.5" />
+          <rect class="dk-keys" x="130" y="112" width="7" height="2.4" rx="0.5" />
+          <rect class="dk-keys" x="139" y="112" width="7" height="2.4" rx="0.5" />
+          <rect class="dk-keys" x="148" y="112" width="7" height="2.4" rx="0.5" />
+          <rect class="dk-keys" x="157" y="112" width="7" height="2.4" rx="0.5" />
+          <rect class="dk-keys" x="109" y="115.5" width="8" height="2.6" rx="0.5" />
+          <rect class="dk-keys" x="119" y="115.5" width="8" height="2.6" rx="0.5" />
+          <rect class="dk-keys" x="129" y="115.5" width="18" height="2.6" rx="0.5" />
+          <rect class="dk-keys" x="149" y="115.5" width="8" height="2.6" rx="0.5" />
+          <rect class="dk-keys" x="159" y="115.5" width="8" height="2.6" rx="0.5" />
+          <rect class="c-grn" x="119" y="75" width="4" height="3" />
+          <rect class="c-grn" x="126" y="75" width="22" height="3" />
+          <rect class="c-grn" x="119" y="82" width="30" height="3" />
+          <rect class="c-yel" x="123" y="89" width="26" height="3" />
+          <rect class="c-blu" x="119" y="96" width="14" height="3" />
+          <rect class="c-yel" x="136" y="96" width="12" height="3" />
+          <rect class="c-grn" x="119" y="103" width="10" height="3" />
+          <rect class="c-cur" x="132" y="103" width="2.5" height="3.6" />
+          </g>
+        </svg>
+        <!-- potted plant, shared by the editing + reading desks -->
+        <svg id="plant" viewBox="0 0 216 135" preserveAspectRatio="none">
+          <polygon class="dk-pot" points="188,102 208,102 205,113 191,113" />
+          <path class="dk-leaf" d="M198 103 q-11 -7 -13 -21 q11 4 13 21" />
+          <path class="dk-leaf" d="M198 103 q11 -7 13 -21 q-11 4 -13 21" />
+          <path class="dk-leaf" d="M198 103 q-5 -12 -3 -25 q7 9 3 25" />
+          <path class="dk-leaf" d="M198 103 q5 -12 3 -25 q-7 9 -3 25" />
+          <path class="dk-leaf-c" d="M198 103 q0 -14 0 -27 q3 13 0 27" />
+        </svg>
+        <!-- cenas de dia, noite e sono: substituem o palco inteiro -->
+        <svg id="cena" viewBox="0 0 118 39" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+        <div id="shadow"></div>
+        <div id="pet">
+          <svg id="claude" viewBox="0 0 100 90" width="86" height="77">
+            <g id="body"></g>
+            <g id="eyes"></g>
+            <rect id="mouth" x="38" y="54" width="24" height="10" rx="2" />
+            <!-- reading glasses (reading mode) -->
+            <g id="glasses">
+              <circle class="gl-lens" cx="35" cy="35" r="8.5" />
+              <circle class="gl-lens" cx="65" cy="35" r="8.5" />
+              <path class="gl-bridge" d="M43 34 q7 -3 14 0" />
+              <line class="gl-arm" x1="26.5" y1="35" x2="20" y2="33" />
+              <line class="gl-arm" x1="73.5" y1="35" x2="80" y2="33" />
+            </g>
+            <!-- mechanic mode (settings): hard hat + screwdriver -->
+            <g id="robot">
+              <!-- yellow hard hat: pixel-art bitmap, built in pet.js (buildHat) -->
+              <g id="hardhat"></g>
+              <!-- screwdriver held at an angle to the side, tapping away -->
+              <g id="driver">
+                <rect class="dr-tip" x="90" y="39" width="6" height="4" />
+                <rect class="dr-shaft" x="91" y="43" width="4" height="19" />
+                <rect class="dr-hi" x="91" y="43" width="1.6" height="19" />
+                <rect class="dr-collar" x="87" y="61" width="12" height="5" rx="1" />
+                <rect class="dr-handle" x="84" y="66" width="18" height="24" rx="8" />
+                <rect class="dr-handle-hi" x="86.5" y="69" width="2.6" height="17" rx="1.3" />
+                <animateTransform attributeName="transform" type="rotate" values="-32 93 70; -26 93 70; -32 93 70" dur="1s" repeatCount="indefinite" />
+              </g>
+            </g>
+          </svg>
+          <!-- capivara de oculos: aparece ao chegar no limite de troca -->
+          <svg id="capivara" viewBox="0 0 36 34" width="104" height="98" aria-hidden="true">
+            <g id="cap-corpo"></g>
+            <g id="cap-fumaca"></g>
+          </svg>
+          <svg id="zzz" viewBox="0 0 44 44" width="44" height="44">
+            <text x="2" y="34" class="z1">Z</text>
+            <text x="15" y="23" class="z2">Z</text>
+            <text x="26" y="14" class="z3">z</text>
+          </svg>
+          <div id="flames"><i></i><i></i><i></i></div>
+          <div id="sweat"><i></i><i></i></div>
+          <div id="dropzone"></div>
+        </div>
+        <!-- editing mode, foreground: coffee mug in front of the pet -->
+        <!-- mug: its own SVG with UNIFORM scaling (no stage stretch) so it stays perfectly shaped -->
+        <svg id="mug" viewBox="0 0 46 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <g class="dk-steam">
+            <path class="dk-wisp" d="M19 15 q4 -4 0 -8 q-4 -4 0 -8" style="animation-delay: 0s" />
+            <path class="dk-wisp" d="M25 15 q4 -4 0 -8 q-4 -4 0 -8" style="animation-delay: 0.9s" />
+          </g>
+          <path class="mug-handle" d="M31 23 q8 1 8 7 q0 6 -8 6.5" />
+          <rect class="mug-body" x="12" y="18" width="19" height="26" rx="2.5" />
+          <rect class="mug-rim" x="12.5" y="18" width="18" height="3" rx="1.6" />
+          <path class="mug-code" d="M17 26 L14 32 L17 38 M20 38 L25 26 M26 26 L29 32 L26 38" />
+        </svg>
+        <!-- running mode: a task log — Claude working (uniform scale) -->
+        <svg id="terminal" viewBox="0 0 92 64" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <rect class="tm-win" x="2" y="2" width="88" height="60" rx="4" />
+          <rect class="tm-bar" x="2" y="2" width="88" height="8" rx="4" />
+          <rect class="tm-bar" x="2" y="6.5" width="88" height="3.5" />
+          <circle class="tm-d1" cx="8" cy="6" r="1.6" />
+          <circle class="tm-d2" cx="13" cy="6" r="1.6" />
+          <circle class="tm-d3" cx="18" cy="6" r="1.6" />
+          <!-- hairline border around the content area only (open at the top bar) -->
+          <path class="tm-border" d="M2.4 10 L2.4 58 Q2.4 61.6 6 61.6 L86 61.6 Q89.6 61.6 89.6 58 L89.6 10" />
+          <text class="tm-prompt-c" x="7" y="20">&#10095;</text>
+          <text class="tm-head" x="13" y="20">Running</text>
+          <text class="tm-dots" x="33" y="20">...</text>
+          <rect class="tm-cursor" x="43" y="15" width="2.4" height="5.4" />
+          <g class="tskA">
+            <path class="tm-check" d="M7 30 l1.5 1.5 l2.7 -3.2" />
+            <text class="tm-txt" x="14" y="32">Reading files</text>
+          </g>
+          <g class="tskB">
+            <path class="tm-check" d="M7 38 l1.5 1.5 l2.7 -3.2" />
+            <text class="tm-txt" x="14" y="40">Editing code</text>
+          </g>
+          <g class="tskC">
+            <path class="tm-check" d="M7 46 l1.5 1.5 l2.7 -3.2" />
+            <text class="tm-txt" x="14" y="48">Executing</text>
+          </g>
+          <g class="tskWait">
+            <path class="tm-spin" d="M10.4 54 A2.4 2.4 0 1 1 8 51.6" />
+            <text class="tm-txt" x="14" y="56">Waiting</text>
+            <text class="tm-dots" x="33" y="56">...</text>
+          </g>
+          <g class="tskDone">
+            <path class="tm-check" d="M7 54 l1.5 1.5 l2.7 -3.2" />
+            <text class="tm-done-txt" x="14" y="56">Done</text>
+          </g>
+        </svg>
+        <!-- reading mode: a "docs.md" markdown file being read (uniform scale) -->
+        <svg id="reading" viewBox="0 0 84 74" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <rect class="dc-card" x="2" y="2" width="80" height="70" rx="4" />
+          <!-- title bar -->
+          <rect class="dc-ico" x="7" y="7" width="7" height="9" rx="1" />
+          <rect class="dc-ico-fold" x="11.5" y="7" width="2.5" height="2.5" />
+          <text id="dc-fname" class="dc-title" x="17" y="14">README.md</text>
+          <line class="dc-divider" x1="6" y1="19" x2="78" y2="19" />
+          <!-- content -->
+          <text class="dc-h dc-h1" x="7" y="29" style="animation-delay: 0s"># Getting Started</text>
+          <rect class="dc-body" x="9" y="32" width="42" height="2" />
+          <rect class="dc-body" x="9" y="35.5" width="34" height="2" />
+          <text class="dc-h dc-g" x="7" y="45" style="animation-delay: 1s">## Installation</text>
+          <rect class="dc-body" x="9" y="48" width="30" height="2" />
+          <text class="dc-h dc-b" x="7" y="57" style="animation-delay: 2s">## Usage</text>
+          <rect class="dc-body" x="9" y="60" width="40" height="2" />
+          <text class="dc-h dc-a" x="7" y="68" style="animation-delay: 3s">## Examples</text>
+          <rect class="dc-body" x="9" y="70.5" width="26" height="2" />
+        </svg>
+      </div>
+
+      <!-- shown only when collapsed -->
+      <div id="mini">
+        <div id="mini-acct" hidden>
+          <span id="mini-acct-name"></span>
+          <span id="mini-acct-plan" class="plan-badge" hidden></span>
+        </div>
+        <div class="mini-line"><span id="mini-dot"></span><span id="mini-text">idle</span></div>
+        <div id="mini-pct-row"><span id="mini-pct">0%</span> <span class="lbl">sess&#227;o</span></div>
+        <div id="mini-limites" hidden></div>
+        <div id="mini-contas" hidden></div>
+      </div>
+
+      <!-- collapsible content -->
+      <div id="content">
+        <!-- status -->
+        <div id="statusline">
+          <span id="status-dot"></span>
+          <span id="status-text">idle</span>
+          <span class="sep">·</span>
+          <span id="rate">—</span>
+          <span class="sep live-only">·</span>
+          <span id="live-tag" class="live-only">live</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- session + weekly (real usage; needs login) -->
+        <div id="limits">
+          <div id="limits-vazio">
+            <b>Sem conta configurada</b>
+            <span id="limits-vazio-txt">Os tokens acima vêm dos seus logs. Para ver quanto do limite já foi, configure o gerenciador de contas.</span>
+            <button id="limits-ajuda">Como configurar</button>
+          </div>
+          <div id="limits-meters">
+            <div class="meter">
+              <div class="meter-top"><span>sessão atual</span><span id="session-pct">0%</span></div>
+              <div class="track"><div class="fill" id="session-fill"></div></div>
+              <div class="sub" id="session-sub">sem sessão ativa</div>
+            </div>
+            <div class="meter">
+              <div class="meter-top"><span>semanal · todos modelos</span><span id="week-pct">0%</span></div>
+              <div class="track"><div class="fill week" id="week-fill"></div></div>
+              <div class="sub" id="week-sub">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider" id="accounts-divider" hidden></div>
+
+        <!-- contas gerenciadas (somente leitura) -->
+        <div id="accounts" hidden>
+          <div class="acs-title">
+            <span>contas</span>
+            <span id="acs-age"></span>
+          </div>
+          <div id="acs-erro" hidden></div>
+          <div id="accounts-list"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- by model (7 days) -->
+        <div id="bymodel">
+          <div class="bymodel-title"><span>por modelo · 7 dias</span><span>gasto · limite</span></div>
+          <div id="bymodel-list"></div>
+        </div>
+
+        <div class="divider" id="log-divider" hidden></div>
+
+        <!-- o que a troca automatica anda fazendo -->
+        <div id="log" hidden>
+          <button id="log-head">
+            <span>atividade</span>
+            <span id="log-caret">&#9662;</span>
+          </button>
+          <div id="log-linhas"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- 30-day map -->
+        <div id="heat">
+          <div id="heat-row"></div>
+          <div id="heat-meta">
+            <span>30 dias</span>
+            <span id="month-total">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- painel dos comandos do capybara -->
+      <div id="capy">
+        <div id="capy-top">
+          <button id="capy-back" hidden>&#8249; in&#237;cio</button>
+          <span id="capy-title">capybara</span>
+        </div>
+        <div id="capy-ausente" class="set-hint" hidden>
+          Os scripts do capybara n&#227;o foram encontrados ao lado do widget.
+        </div>
+
+        <div id="capy-body">
+          <div class="capy-view on" data-view="menu">
+            <div class="sw-state"><span id="capy-sync-dot"></span><span id="capy-sync-txt">&#8212;</span></div>
+            <button id="capy-sync" class="acc-btn">Sincronizar agora</button>
+            <button class="capy-item" data-go="projetos"><span>projetos e drift</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="capy-item" data-go="memoria"><span>mem&#243;ria</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="capy-item" data-go="skills"><span>skills</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="capy-item" data-go="buscar"><span>buscar</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="capy-item" data-go="pastas"><span>pastas do sync</span><span id="capy-n-pastas" class="sw-item-x">&#8250;</span></button>
+            <button class="capy-item" data-go="manutencao"><span>diagn&#243;stico e manuten&#231;&#227;o</span><span class="sw-item-x">&#8250;</span></button>
+          </div>
+
+          <div class="capy-view" data-view="projetos">
+            <div class="set-actions">
+              <button data-cmd="status">Ver drift</button>
+              <button data-cmd="discover">Descobrir novos</button>
+            </div>
+            <div class="set-hint set-hint-left">Drift &#233; mem&#243;ria que mudou na origem e ainda n&#227;o foi pro backup.</div>
+          </div>
+
+          <div class="capy-view" data-view="memoria">
+            <div class="set-actions">
+              <button data-cmd="health">Sa&#250;de</button>
+              <button data-cmd="chats" data-args="status">Chats</button>
+              <button data-cmd="chats" data-args="backup">Salvar chats</button>
+            </div>
+            <input id="capy-proj" type="text" placeholder="projeto (ex: portfolio)" />
+            <div class="set-actions">
+              <button id="capy-diff">Ver diferen&#231;as</button>
+              <button id="capy-restore">Restaurar</button>
+            </div>
+            <div class="set-hint set-hint-left">Restaurar sobrescreve a mem&#243;ria local desse projeto com a do backup. Pede confirma&#231;&#227;o.</div>
+          </div>
+
+          <div class="capy-view" data-view="skills">
+            <div class="set-actions">
+              <button data-cmd="skills" data-args="list">Listar</button>
+              <button data-cmd="skills" data-args="verify">Verificar</button>
+            </div>
+            <div class="set-actions">
+              <button data-cmd="skills" data-args="sync">Sincronizar skills</button>
+            </div>
+          </div>
+
+          <div class="capy-view" data-view="buscar">
+            <input id="capy-termo" type="text" placeholder="termo pra procurar" />
+            <div class="set-actions">
+              <button id="capy-busca-memoria">Procurar na mem&#243;ria</button>
+            </div>
+            <div class="set-hint set-hint-left">Procura em todas as mem&#243;rias do Claude Code e mostra projeto, arquivo e linha.</div>
+          </div>
+
+          <div class="capy-view" data-view="pastas">
+            <div id="capy-raizes"></div>
+            <button id="capy-add" class="sw-wide">Adicionar pasta ao sync</button>
+          </div>
+
+          <div class="capy-view" data-view="manutencao">
+            <div class="set-actions">
+              <button data-cmd="doctor">Diagn&#243;stico</button>
+              <button data-cmd="doctor" data-args="--strict">Estrito</button>
+            </div>
+            <div class="set-actions">
+              <button data-cmd="snapshot">Snapshot</button>
+              <button data-cmd="permissions" data-args="status">Permiss&#245;es</button>
+            </div>
+            <div class="set-actions">
+              <button data-cmd="testes">Rodar testes</button>
+              <button id="capy-erros">Erros do widget</button>
+            </div>
+            <div class="set-actions">
+              <button id="capy-atualizar">Atualizar o capybara</button>
+            </div>
+            <div class="set-hint set-hint-left">"Erros do widget" mostra o que foi gravado quando algo quebrou por aqui.</div>
+          </div>
+        </div>
+
+        <div id="capy-log"></div>
+        <div id="capy-lista" hidden></div>
+        <pre id="capy-out" hidden></pre>
+        <div class="set-actions">
+          <button id="capy-close">Fechar</button>
+        </div>
+      </div>
+
+      <!-- painel dos repositorios -->
+      <div id="git">
+        <div id="git-top">
+          <span id="git-title">reposit&#243;rios</span>
+          <span id="git-total"></span>
+        </div>
+        <div id="git-chips"></div>
+        <div id="git-lista"></div>
+        <div id="git-log"></div>
+        <div class="set-actions">
+          <button id="git-check">Verificar</button>
+          <button id="git-pull">Atualizar atrasados</button>
+        </div>
+        <div class="set-actions">
+          <button id="git-close">Fechar</button>
+        </div>
+      </div>
+
+      <!-- painel de contas: um menu, uma tela por vez, sem rolagem -->
+      <div id="swap">
+        <div id="sw-top">
+          <button id="sw-back" hidden>&#8249; in&#237;cio</button>
+          <span id="sw-title">contas</span>
+        </div>
+        <div id="sw-missing" class="set-hint" hidden>
+          Gerenciador de contas n&#227;o encontrado nesta m&#225;quina.
+        </div>
+
+        <div id="sw-body">
+          <div class="sw-view on" data-view="menu">
+            <div class="sw-state"><span id="sw-auto-dot"></span><span id="sw-auto-text">verificando&#8230;</span></div>
+            <button id="sw-auto-btn" class="acc-btn">Ativar auto-switch</button>
+            <div id="sw-fora" hidden>
+              <span>A troca autom&#225;tica foi ligada fora daqui, ent&#227;o o que ela faz a cada ciclo n&#227;o aparece em "atividade".</span>
+              <button id="sw-religar">Religar por aqui</button>
+            </div>
+            <button class="sw-item" data-go="contas"><span>contas</span><span id="sw-n-contas" class="sw-item-x"></span></button>
+            <button class="sw-item" data-go="aquecer"><span>aquecer contas</span><span id="sw-n-aquecer" class="sw-item-x"></span></button>
+            <button class="sw-item" data-go="auto"><span>auto-switch</span><span id="sw-auto-x" class="sw-item-x"></span></button>
+            <button class="sw-item" data-go="avancado"><span>avan&#231;ado</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="sw-item" data-go="add"><span>adicionar conta</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="sw-item" data-go="pastas"><span>pastas fixas</span><span id="sw-n-pastas" class="sw-item-x"></span></button>
+            <button class="sw-item" data-go="backup"><span>backup</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="sw-item" data-go="padroes"><span>valores padr&#227;o</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="sw-item" data-go="diagnostico"><span>diagn&#243;stico</span><span id="sw-versao" class="sw-item-x">&#8250;</span></button>
+          </div>
+
+          <div class="sw-view" data-view="auto">
+            <label class="set-field">Trocar de conta ao chegar em (%)
+            <span class="set-two">
+              <span class="num">
+                <input id="sw-threshold" type="number" min="50" max="99" />
+                <span class="num-spin">
+                  <button type="button" class="num-btn" data-for="sw-threshold" data-step="1">&#9650;</button>
+                  <button type="button" class="num-btn" data-for="sw-threshold" data-step="-1">&#9660;</button>
+                </span>
+              </span>
+              <span class="num" aria-hidden="true"></span>
+            </span>
+            </label>
+            <label class="set-field">Estrat&#233;gia
+              <select id="sw-strategy">
+                <option value="best">a com mais folga</option>
+                <option value="consume-first">a que reseta antes</option>
+              </select>
+            </label>
+            <label class="set-check"><input id="sw-reserva" type="checkbox" /> Reserva semanal</label>
+            <div class="set-hint set-hint-left">Conta com a semana quase no fim fica guardada e s&#243; entra quando a ativa chegar no limite.</div>
+            <div class="set-hint set-hint-left">Vale pro bot&#227;o daqui e pra troca autom&#225;tica no terminal.</div>
+            <div class="set-actions"><button id="sw-cfg-save">Salvar</button></div>
+            <div class="sw-sec">agir agora</div>
+            <div class="set-actions">
+              <button id="sw-once">Checar agora</button>
+              <button id="sw-dry">Simular</button>
+            </div>
+            <div class="set-hint set-hint-left">"Checar agora" roda um ciclo do auto e troca se precisar. "Simular" avalia sem trocar nada.</div>
+          </div>
+
+          <div class="sw-view" data-view="avancado">
+            <label class="set-field">Intervalo entre checagens (s)
+            <span class="set-two">
+              <span class="num">
+                <input id="sw-interval" type="number" min="15" max="3600" />
+                <span class="num-spin">
+                  <button type="button" class="num-btn" data-for="sw-interval" data-step="15">&#9650;</button>
+                  <button type="button" class="num-btn" data-for="sw-interval" data-step="-15">&#9660;</button>
+                </span>
+              </span>
+              <span class="num" aria-hidden="true"></span>
+            </span>
+            </label>
+            <label class="set-field">Espera m&#237;nima entre trocas (s)
+            <span class="set-two">
+              <span class="num">
+                <input id="sw-cooldown" type="number" min="0" max="7200" />
+                <span class="num-spin">
+                  <button type="button" class="num-btn" data-for="sw-cooldown" data-step="60">&#9650;</button>
+                  <button type="button" class="num-btn" data-for="sw-cooldown" data-step="-60">&#9660;</button>
+                </span>
+              </span>
+              <span class="num" aria-hidden="true"></span>
+            </span>
+            </label>
+            <label class="set-field">Vantagem m&#237;nima do alvo (%)
+            <span class="set-two">
+              <span class="num">
+                <input id="sw-hysteresis" type="number" min="0" max="100" />
+                <span class="num-spin">
+                  <button type="button" class="num-btn" data-for="sw-hysteresis" data-step="1">&#9650;</button>
+                  <button type="button" class="num-btn" data-for="sw-hysteresis" data-step="-1">&#9660;</button>
+                </span>
+              </span>
+              <span class="num" aria-hidden="true"></span>
+            </span>
+            </label>
+            <label class="set-field">Falhas at&#233; marcar conta como doente
+            <span class="set-two">
+              <span class="num">
+                <input id="sw-unhealthy" type="number" min="1" max="100" />
+                <span class="num-spin">
+                  <button type="button" class="num-btn" data-for="sw-unhealthy" data-step="1">&#9650;</button>
+                  <button type="button" class="num-btn" data-for="sw-unhealthy" data-step="-1">&#9660;</button>
+                </span>
+              </span>
+              <span class="num" aria-hidden="true"></span>
+            </span>
+            </label>
+            <label class="set-field">Tamb&#233;m trocar por limite de modelo
+              <input id="sw-model" type="text" placeholder="Fable, Opus, all &#8212; vazio desliga" />
+            </label>
+            <label class="set-check"><input id="sw-apikey" type="checkbox" /> Permitir contas de API key</label>
+            <label class="set-field">Tema no terminal
+              <select id="sw-tema">
+                <option value="auto">auto</option>
+                <option value="dark">dark</option>
+                <option value="light">light</option>
+              </select>
+            </label>
+            <div class="set-actions"><button id="sw-cfg-save2">Salvar</button></div>
+          </div>
+
+          <div class="sw-view" data-view="contas">
+            <div id="sw-accounts"></div>
+            <button id="sw-switch-best" class="sw-wide">Ir para a conta com mais folga</button>
+            <button id="sw-switch-rotate" class="sw-wide">Rotacionar para a pr&#243;xima</button>
+            <button id="sw-switch-next" class="sw-wide">Pr&#243;xima dispon&#237;vel (pula as estouradas)</button>
+            <div class="set-hint set-hint-left">Clique numa conta para us&#225;-la agora. Bot&#227;o direito abre apelido, rota&#231;&#227;o, slot, pasta fixa e remo&#231;&#227;o.</div>
+          </div>
+
+          <div class="sw-view" data-view="aquecer">
+            <div class="set-hint set-hint-left">Uma chamada m&#237;nima na conta <b>ativa</b>, s&#243; pra iniciar a janela de 5h &#8212; ela s&#243; come&#231;a a contar na primeira intera&#231;&#227;o.</div>
+            <div id="sw-aq-lista"></div>
+            <button id="sw-aq-run" class="sw-wide sw-primario">Aquecer a conta ativa</button>
+            <button id="sw-aq-force" class="sw-wide">For&#231;ar (mesmo j&#225; estando no ar)</button>
+            <button id="sw-aq-dry" class="sw-wide">Simular (n&#227;o gasta nada)</button>
+            <button id="sw-aq-sync" class="sw-wide">Sincronizar cofre da conta ativa</button>
+            <div class="set-hint set-hint-left">As outras contas n&#227;o s&#227;o aquecidas de prop&#243;sito: fazer isso exigiria rodar o Claude num perfil isolado, e o login guardado delas morreria na pr&#243;xima troca.</div>
+            <div class="sw-sec">quando abrir</div>
+            <label class="set-check"><input id="sw-aq-boot" type="checkbox" /> Aquecer sozinho ao abrir o widget</label>
+            <label class="set-field">Modelo usado
+              <input id="sw-aq-modelo" type="text" placeholder="haiku" />
+            </label>
+            <label class="set-field">Pausa entre contas (segundos)
+              <input id="sw-aq-stagger" type="text" inputmode="numeric" placeholder="0" />
+            </label>
+            <div class="set-actions"><button id="sw-aq-save">Salvar</button></div>
+            <div class="set-hint set-hint-left">Pausa maior desencontra os resets em vez de deixar as quatro janelas vencendo no mesmo minuto.</div>
+          </div>
+
+          <div class="sw-view" data-view="add">
+            <input id="sw-add-alias" type="text" placeholder="apelido (opcional)" />
+            <input id="sw-add-slot" type="text" inputmode="numeric" placeholder="slot (opcional)" />
+            <button id="sw-add" class="acc-btn">Adicionar a conta logada agora</button>
+            <div class="set-hint set-hint-left">Pega a conta que est&#225; logada no Claude Code neste momento.</div>
+            <div class="sw-sec">token</div>
+            <input id="sw-token" type="text" placeholder="setup-token ou sk-ant-&#8230;" />
+            <input id="sw-token-alias" type="text" placeholder="apelido (opcional)" />
+            <input id="sw-token-email" type="text" placeholder="email (opcional)" />
+            <input id="sw-token-slot" type="text" inputmode="numeric" placeholder="slot (opcional)" />
+            <button id="sw-add-token" class="sw-wide">Registrar token</button>
+          </div>
+
+          <div class="sw-view" data-view="pastas">
+            <div id="sw-mappings"></div>
+            <div class="set-hint set-hint-left">Uma pasta fixa faz o terminal abrir sempre com a mesma conta ali.</div>
+          </div>
+
+          <div class="sw-view" data-view="backup">
+            <div class="set-hint set-hint-left">Leva suas contas pra outro PC sem logar de novo. O login viaja junto no arquivo.</div>
+
+            <div class="sw-bloco">
+              <span class="sw-bloco-t">Levar daqui</span>
+              <button id="sw-export-all" class="sw-primario">Exportar todas as contas</button>
+              <label class="set-field">Exportar só uma
+                <select id="sw-exp-conta"><option value="">todas as contas</option></select>
+              </label>
+              <button id="sw-export">Exportar a escolhida</button>
+              <label class="set-check"><input id="sw-exp-full" type="checkbox" /> Incluir o ~/.claude.json inteiro</label>
+            </div>
+
+            <div class="sw-bloco">
+              <span class="sw-bloco-t">Trazer pra cá</span>
+              <button id="sw-import" class="sw-primario">Importar de um arquivo</button>
+              <label class="set-check"><input id="sw-imp-force" type="checkbox" /> Sobrescrever contas que já existem</label>
+              <div class="set-hint set-hint-left">Traz todas as contas que estiverem no arquivo.</div>
+            </div>
+
+            <div class="set-hint set-hint-left sw-aviso">O arquivo sai em texto puro e quem
+              tiver ele entra na conta. Passe por pendrive e apague depois. O login exportado
+              vale por poucos dias.</div>
+          </div>
+
+          <div class="sw-view" data-view="padroes">
+            <div id="sw-padroes"></div>
+            <div class="set-hint set-hint-left">Cada chave mostra o valor em uso. O &#8634; devolve o padr&#227;o.</div>
+          </div>
+
+          <div class="sw-view" data-view="diagnostico">
+            <div class="sw-state"><span>vers&#227;o do gerenciador</span><span id="sw-versao-txt" class="sw-item-x">&#8212;</span></div>
+            <div class="set-actions">
+              <button id="sw-token-status">Tokens</button>
+              <button id="sw-upgrade">Atualizar</button>
+            </div>
+            <div class="set-hint set-hint-left">Tokens mostra o diagn&#243;stico dos logins guardados. Atualizar procura uma vers&#227;o nova.</div>
+            <pre id="sw-out" hidden></pre>
+          </div>
+        </div>
+
+        <div id="sw-log"></div>
+        <div class="set-actions">
+          <button id="sw-close">Fechar</button>
+        </div>
+      </div>
+
+      <!-- menu de contexto da conta (bot&#227;o direito) -->
+      <div id="ctx" hidden>
+        <div id="ctx-head"></div>
+        <div id="ctx-items"></div>
+        <div id="ctx-form" hidden>
+          <input id="ctx-field" type="text" />
+          <button id="ctx-ok">ok</button>
+        </div>
+      </div>
+
+      <!-- settings panel -->
+      <div id="settings">
+        <div class="set-title">Configurações</div>
+
+
+        <label class="set-check"><input id="set-autostart" type="checkbox" /> Iniciar com o Windows</label>
+        <label class="set-check"><input id="set-atalho" type="checkbox" /> Atalho na área de trabalho</label>
+        <label class="set-check"><input id="set-bandeja" type="checkbox" /> Fechar esconde na bandeja</label>
+        <div class="set-hint set-hint-left">Desmarcado, o × encerra o widget de vez.</div>
+        <div class="set-hint set-hint-left">Abre o widget sozinho quando você liga o computador.</div>
+        <label class="set-check"><input id="set-cswap" type="checkbox" /> V&#225;rias contas</label>
+        <button id="set-swap-open" class="set-row">
+          <span class="set-row-main"><span id="set-swap-dot"></span> contas e troca autom&#225;tica</span>
+          <span id="set-swap-state">—</span>
+        </button>
+        <label class="set-check"><input id="set-auto-start" type="checkbox" /> Ligar a troca autom&#225;tica junto</label>
+        <div class="set-hint set-hint-left">Ao abrir, se a troca autom&#225;tica n&#227;o estiver rodando, o capybara liga com os seus ajustes.</div>
+        <label class="set-check"><input id="set-cswap-refresh" type="checkbox" /> Buscar o uso mais recente</label>
+        <div class="set-hint set-hint-left">Consulta o uso quando o dado guardado j&#225; venceu.</div>
+        <label class="set-check"><input id="set-alerts" type="checkbox" /> Alertas</label>
+        <div class="set-hint set-hint-left">Uma notificação quando sua sessão ou uso semanal ultrapassa cada nível.</div>
+        <label class="set-field">Limites de alerta (%)
+          <span class="set-two">
+            <span class="num">
+              <input id="set-t1" type="number" min="1" max="100" />
+              <span class="num-spin">
+                <button type="button" class="num-btn" data-for="set-t1" data-step="1">▲</button>
+                <button type="button" class="num-btn" data-for="set-t1" data-step="-1">▼</button>
+              </span>
+            </span>
+            <span class="num">
+              <input id="set-t2" type="number" min="1" max="100" />
+              <span class="num-spin">
+                <button type="button" class="num-btn" data-for="set-t2" data-step="1">▲</button>
+                <button type="button" class="num-btn" data-for="set-t2" data-step="-1">▼</button>
+              </span>
+            </span>
+          </span>
+          <span class="set-two set-caps">
+            <span class="num-cap">aviso</span>
+            <span class="num-cap">perto do limite</span>
+          </span>
+        </label>
+        <div class="set-hint set-hint-left">O pet pega fogo ao passar dessa % de sessão (máximo 100%).</div>
+        <label class="set-field">Pegar fogo em (%)
+          <span class="set-two">
+            <span class="num">
+              <input id="set-fire" type="number" min="1" max="99" />
+              <span class="num-spin">
+                <button type="button" class="num-btn" data-for="set-fire" data-step="1">▲</button>
+                <button type="button" class="num-btn" data-for="set-fire" data-step="-1">▼</button>
+              </span>
+            </span>
+            <span class="num" aria-hidden="true"></span>
+          </span>
+        </label>
+        <div class="set-actions">
+          <button id="set-cancel">Cancelar</button>
+          <button id="set-save">Salvar</button>
+        </div>
+      </div>
+    </div>
+    <script src="cenas.js"></script>
+    <script src="pet.js"></script>
+  </body>
+</html>
