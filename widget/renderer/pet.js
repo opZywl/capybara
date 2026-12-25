@@ -867,6 +867,13 @@ el('log-head').addEventListener('click', () => {
   fitSize()
 })
 
+const PAINEIS = ['settings-open', 'swap-open', 'git-open', 'capy-open']
+function abrePainel(painel) {
+  document.body.classList.remove('collapsed', ...PAINEIS)
+  document.body.classList.add(painel)
+  closeCtx()
+}
+
 // painel dos comandos do capybara
 const CAPY_TITULOS = {
   menu: 'capybara',
@@ -980,9 +987,7 @@ function renderCapyRaizes() {
     : '<div class="set-hint set-hint-left">Nenhuma pasta configurada: o sync usa a pasta que contém o repositório.</div>'
 }
 function openCapy() {
-  document.body.classList.remove('collapsed', 'settings-open', 'swap-open', 'git-open')
-  document.body.classList.add('capy-open')
-  closeCtx()
+  abrePainel('capy-open')
   goCapy('menu')
   capyCall('state')
 }
@@ -1121,9 +1126,7 @@ function renderGit() {
   }
 }
 function openGit() {
-  document.body.classList.remove('collapsed', 'settings-open', 'swap-open')
-  document.body.classList.add('git-open')
-  closeCtx()
+  abrePainel('git-open')
   gitLog('')
   renderGit()
   fitSize()
@@ -2027,9 +2030,8 @@ function populateSettings() {
   clearSaveDirty() // fields now match the saved config
 }
 function openSettings() {
-  document.body.classList.remove('collapsed', 'swap-open', 'git-open')
+  abrePainel('settings-open')
   populateSettings()
-  document.body.classList.add('settings-open')
   fitSize()
 }
 el('gear').addEventListener('click', openSettings)
@@ -2093,9 +2095,8 @@ el('set-save').addEventListener('click', () => {
 let swapFromSettings = false
 function openSwap(origem, tela = 'menu') {
   swapFromSettings = origem === 'settings'
-  document.body.classList.remove('collapsed', 'settings-open', 'git-open')
+  abrePainel('swap-open')
   fillSwapSettings()
-  document.body.classList.add('swap-open')
   goSwap(tela)
   swapCall('state')
 }

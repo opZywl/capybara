@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: um painel por vez
+
+- Abrir repositórios, contas ou configurações com o painel de comandos aberto
+  mostrava os dois, um embaixo do outro.
+
 ### Corrigido: o botão das skills
 
 - **Sincronizar skills** pedia ao script um comando que não existe, e a resposta

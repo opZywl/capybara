@@ -1480,6 +1480,27 @@ app.whenReady().then(async () => {
   win.webContents.send('accounts', CONTAS)
   await waitFor(() => visivel('account-chip'))
 
+  const BOTOES = { capy: 'capybtn', git: 'gitbtn', swap: 'swapbtn', settings: 'gear' }
+  const clica = (id) => js(`document.getElementById('${id}').click()`)
+  const aVista = async () => {
+    const lista = []
+    for (const id of [...Object.keys(BOTOES), 'content', 'mini']) if (await visivel(id)) lista.push(id)
+    return lista.join('+')
+  }
+  const telaInicial = () => js(`document.body.classList.remove('collapsed', 'settings-open', 'swap-open', 'git-open', 'capy-open')`)
+  const empilhados = []
+  for (const antes of Object.keys(BOTOES)) {
+    for (const depois of Object.keys(BOTOES)) {
+      if (antes === depois) continue
+      await clica(BOTOES[antes])
+      await clica(BOTOES[depois])
+      const tela = await aVista()
+      if (tela !== depois) empilhados.push(`${antes} e depois ${depois}: ${tela}`)
+      await telaInicial()
+    }
+  }
+  check(`abrir um painel fecha o que estava aberto (${empilhados.join('; ') || 'nos dois sentidos'})`, !empilhados.length)
+
   check(
     'clique no #min colapsa o widget',
     await js(`document.getElementById('min').click(); document.body.classList.contains('collapsed')`),
