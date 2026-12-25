@@ -36,42 +36,43 @@ try {
 <body>
 <a class="pular" href="#conteudo">{{pular}}</a>
 
-<div class="inicio">
-  {{desenho:ceu}}
-  <header class="largura">
-    <a class="marca" href="./" aria-label="capybara">{{desenho:oculos}}</a>
-    <nav aria-label="{{menu}}">
-      <a class="secao" href="#capybara">{{menuCapivara}}</a>
-      <a class="secao" href="#accounts">{{menuContas}}</a>
-      <a class="secao" href="#install">{{menuInstalar}}</a>
-      <a href="{{codigoUrl}}">GitHub</a>
-      <a id="idioma" href="{{outra}}" hreflang="{{outraLang}}" lang="{{outraLang}}">{{outraNome}}</a>
-    </nav>
-  </header>
-  <div class="palco">
-    <div class="apresenta">
-      <h1><span class="oculto">capybara</span>{{desenho:nome}}</h1>
-      <p>{{frase}}</p>
-      <div class="acoes">
-        <a class="botao" href="#install">{{instalar}}</a>
-        <a class="botao calmo" href="{{codigoUrl}}">{{codigo}}</a>
-      </div>
-    </div>
-    <div class="tela">
-      <div class="capivara">{{desenho:trabalhando}}<p class="legenda">{{trabalhando}}</p></div>
-      <div class="demo" style="background-image:url({{base}}{{demoParada}})">
-        <picture>
-          <source media="(prefers-reduced-motion: reduce)" srcset="{{base}}{{demoParada}}">
-          <img src="{{base}}{{demo}}" alt="{{demoAlt}}" width="1280" height="800" loading="lazy" decoding="async" fetchpriority="low">
-        </picture>
-        <button id="pausa" type="button" aria-label="{{pausar}}" data-tocar="{{tocar}}" data-pausar="{{pausar}}" hidden></button>
-      </div>
-    </div>
-    <div class="chao">{{desenho:moita}}<p>{{demoNota}}</p></div>
-  </div>
-</div>
+<header class="largura">
+  <a class="marca" href="./" aria-label="capybara">{{desenho:oculos}}</a>
+  <nav aria-label="{{menu}}">
+    <a class="secao" href="#capybara">{{menuCapivara}}</a>
+    <a class="secao" href="#accounts">{{menuContas}}</a>
+    <a class="secao" href="#install">{{menuInstalar}}</a>
+    <a href="{{codigoUrl}}">GitHub</a>
+    <a id="idioma" href="{{outra}}" hreflang="{{outraLang}}" lang="{{outraLang}}">{{outraNome}}</a>
+  </nav>
+</header>
 
 <main id="conteudo">
+  <div class="inicio">
+    {{desenho:ceu}}
+    <div class="palco">
+      <div class="apresenta">
+        <h1><span class="oculto">capybara</span>{{desenho:nome}}</h1>
+        <p>{{frase}}</p>
+        <div class="acoes">
+          <a class="botao" href="#install">{{instalar}}</a>
+          <a class="botao calmo" href="{{codigoUrl}}">{{codigo}}</a>
+        </div>
+      </div>
+      <div class="tela">
+        <div class="capivara">{{desenho:trabalhando}}<p class="legenda">{{trabalhando}}</p></div>
+        <div class="demo" style="background-image:url({{base}}{{demoParada}})">
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcset="{{base}}{{demoParada}}">
+            <img src="{{base}}{{demo}}" alt="{{demoAlt}}" width="1280" height="800" loading="lazy" decoding="async" fetchpriority="low">
+          </picture>
+          <button id="pausa" type="button" aria-label="{{pausar}}" data-tocar="{{tocar}}" data-pausar="{{pausar}}" hidden></button>
+        </div>
+      </div>
+      <div class="chao">{{desenho:moita}}<p>{{demoNota}}</p></div>
+    </div>
+  </div>
+
   <section id="capybara" class="largura">
     <fieldset>
       <legend class="oculto">{{usoLegenda}}</legend>

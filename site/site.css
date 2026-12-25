@@ -1,6 +1,6 @@
 @font-face{font-family:Jersey;src:url(jersey.woff2) format("woff2");font-display:swap}
 *{box-sizing:border-box}
-:root{color-scheme:dark;--noite:#0c0c0d;--terra:#d57658;--tinta:#24100a;--claro:#ededed;--texto:#c8c8ce;--calmo:#a1a1aa;--grafite:#29292d;--quente:#f87171;--p:4px;--beira:20px;background:var(--noite);scroll-behavior:smooth}
+:root{color-scheme:dark;--noite:#0c0c0d;--terra:#d57658;--tinta:#24100a;--claro:#ededed;--texto:#c8c8ce;--calmo:#a1a1aa;--grafite:#29292d;--quente:#f87171;--p:4px;--beira:20px;--cabeca:84px;background:var(--noite);scroll-behavior:smooth}
 body{margin:0;background:var(--noite);color:var(--texto);font:1.0625rem/1.6 "Segoe UI",system-ui,sans-serif;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
 h1,h2,h3,p,ul,dl,dd,pre,fieldset{margin:0;padding:0}
 h2,h3,.botao,.paradas,.barra i::after{font-family:Jersey,"Segoe UI",system-ui,sans-serif;font-weight:400;color:var(--claro)}
@@ -64,10 +64,10 @@ code,pre,.skills dt,.legenda{font-family:Consolas,ui-monospace,Menlo,monospace}
 .botao.calmo:hover{--cor:#3a3a40}
 .botao:focus-visible{outline-offset:8px}
 
-.inicio{position:relative;isolation:isolate;overflow:hidden}
+.inicio{position:relative;isolation:isolate;overflow:hidden;margin-top:calc(-1*var(--cabeca));padding-top:var(--cabeca)}
 .ceu{position:absolute;inset:0;width:100%;height:100%;z-index:-1;fill:#8b8b92}
 .longe{display:none}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:18px 0;gap:20px}
+header{position:relative;z-index:1;min-height:var(--cabeca);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:18px 0;gap:20px}
 nav{display:flex;gap:28px;align-items:center}
 nav a{text-decoration:none;padding:9px 0}
 nav a:hover{text-decoration:underline;text-decoration-thickness:2px}
