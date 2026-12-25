@@ -79,7 +79,7 @@ function executar(cmd, args = [], timeout = 240000) {
         { cwd: repoRoot(), timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
         (err, stdout, stderr) => {
           const texto = limpaAnsi(stdout) + (stderr ? `\n${limpaAnsi(stderr)}` : '')
-          resolve({ ok: !err, texto: texto.trim() || (err ? String(err.message) : 'sem saida') })
+          resolve({ ok: !err, texto: texto.replace(/^\s*\n/, '').trimEnd() || (err ? String(err.message) : 'sem saida') })
         },
       )
     })

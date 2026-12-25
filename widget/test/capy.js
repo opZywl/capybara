@@ -86,6 +86,7 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
 
   const livre = await capy.executar('skills', ['list'])
   check('skills list passa e sai no formato de lista', livre.ok && /capybara-teste/.test(livre.texto), livre.texto)
+  check('a primeira linha chega com o recuo, senao a primeira skill some da lista', livre.texto === '  capybara-teste   descricao', JSON.stringify(livre.texto))
 
   const REPO = path.join(__dirname, '..', '..')
   const le = (...p) => fs.readFileSync(path.join(REPO, ...p), 'utf8')
