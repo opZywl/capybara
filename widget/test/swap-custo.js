@@ -51,6 +51,8 @@ const ARGS = ['auto', '--threshold', '85', '--strategy', 'best', '--interval', '
 let deslocamento = 0
 const agoraReal = Date.now
 Date.now = () => agoraReal() + deslocamento
+const ligadaReal = os.uptime
+os.uptime = () => ligadaReal() + deslocamento / 1000
 
 const conta = { ps: 0, cfg: 0, ver: 0, auto: 0, outros: 0 }
 const zera = () => Object.keys(conta).forEach((k) => (conta[k] = 0))
