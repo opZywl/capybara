@@ -3,6 +3,7 @@
 <h3>Quanto do Claude Code você já usou, com uma capivara de olho.</h3>
 <p>Um widget para Windows que mostra os limites das suas contas, troca de conta sozinho antes de o limite acabar e atualiza os seus repositórios com um clique.</p>
 
+<a href="https://opzywl.github.io/capybara/pt-BR/"><img src="https://img.shields.io/badge/site-online-d57658?style=flat-square&labelColor=0c0c0d" alt="Site online"></a>
 <img src="https://img.shields.io/badge/Windows-10%20e%2011-d57658?style=flat-square&labelColor=0c0c0d" alt="Windows 10 e 11">
 <img src="https://img.shields.io/badge/Electron-42-d57658?style=flat-square&labelColor=0c0c0d" alt="Electron 42">
 <img src="https://img.shields.io/badge/Node.js-22.12%2B-d57658?style=flat-square&labelColor=0c0c0d" alt="Node.js 22.12 ou mais novo">
@@ -10,6 +11,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-d57658?style=flat-square&labelColor=0c0c0d" alt="Licença MIT"></a>
 
 <a href="#instalar">Instalar</a> · <a href="#primeiros-passos">Primeiros passos</a> · <a href="#se-algo-não-funcionar">Ajuda</a><br>
+Site: <a href="https://opzywl.github.io/capybara/pt-BR/">opzywl.github.io/capybara/pt-BR</a><br>
 Read in <a href="README.md">English</a><br>
 </div>
 
@@ -575,6 +577,7 @@ skills/             as skills do Claude Code
 commands/, agents/  os comandos de barra e os agentes
 agent-hooks/        o que roda no começo e no fim de cada sessão
 hooks/              conferência de segredos antes de cada commit
+site/               o site
 tests/              testes dos comandos
 ```
 
@@ -657,7 +660,7 @@ Defeitos, ideias e pull requests são bem-vindos. Veja [como contribuir](docs/pt
 ## Licença
 O capybara é código aberto, com a [licença MIT](LICENSE). Use em casa ou no trabalho, mude, distribua e até venda. Só mantenha o aviso da licença junto. Ele vem sem garantia.
 
-O widget, o gerenciador de contas e as skills partiram de projetos de código aberto e mantêm o aviso original, também MIT, nas próprias pastas: [widget](widget/LICENSE), [gerenciador de contas](claude-swap/LICENSE) e [skills](vendor/superpowers/LICENSE).
+O widget, o gerenciador de contas e as skills partiram de projetos de código aberto e mantêm o aviso original, também MIT, nas próprias pastas: [widget](widget/LICENSE), [gerenciador de contas](claude-swap/LICENSE) e [skills](vendor/superpowers/LICENSE). A fonte dos títulos do site é a [Jersey 10](https://fonts.google.com/specimen/Jersey+10), sob a [SIL Open Font License](site/jersey-OFL.txt).
 
 O capybara não é um produto da Anthropic. Claude e Claude Code são marcas dela.
 
