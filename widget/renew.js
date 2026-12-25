@@ -105,10 +105,11 @@ function falhaEmRecuo(marca, numero) {
   const f = marca.falhas && marca.falhas[String(numero)]
   return f && f.quando && Date.now() - Date.parse(f.quando) < RECUO_FALHA_MS ? f : null
 }
+const NAO_ATIVA = 'so a conta ativa pode ser aquecida com seguranca'
 function precisa(c, marca, { force = false } = {}) {
   // Conta que nao e a ativa nao pode ser aquecida: ver AVISO no topo. Nem com
   // --force — forcar aqui derruba o login da conta.
-  if (!c.active) return 'so a conta ativa pode ser aquecida com seguranca'
+  if (!c.active) return NAO_ATIVA
   if (force) return null
   if (!janelaFria(c)) return 'a janela de 5h ja esta rodando'
   const q = marca.contas && marca.contas[String(c.number)]
@@ -280,6 +281,26 @@ function espera(ms) {
   return new Promise((r) => setTimeout(r, ms))
 }
 
+function resumo(itens, { apenas = null } = {}) {
+  const emUso = itens.filter((i) => i.pulada !== NAO_ATIVA)
+  if (!emUso.length && apenas != null) return `só a conta em uso pode ser aquecida: entre na conta ${itens[0].rotulo} antes`
+  if (!emUso.length) return 'nenhuma conta em uso para aquecer'
+  const quantas = (filtro, uma, varias) => {
+    const n = emUso.filter(filtro).length
+    return n ? `${n} ${n > 1 ? varias : uma}` : ''
+  }
+  const recuo = (i) => /^falhou/.test(i.pulada || '')
+  return [
+    quantas((i) => i.ok && !i.pulada && !i.simulado, 'aquecida', 'aquecidas'),
+    quantas((i) => i.simulado, 'seria aquecida', 'seriam aquecidas'),
+    quantas((i) => i.pulada && !recuo(i), 'já quente', 'já quentes'),
+    quantas(recuo, 'em recuo após falhar', 'em recuo após falhar'),
+    quantas((i) => !i.ok, 'falhou', 'falharam'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 // Serial de proposito: o `run` do swap.js ja enfileira pra nao brigar pelos
 // locks do cswap, e duas sessoes subindo juntas so atrapalhariam a leitura.
 async function aquecerTodas(opts = {}, onProgress = null) {
@@ -356,16 +377,9 @@ async function aquecerTodas(opts = {}, onProgress = null) {
     }
   }
 
-  const feitas = itens.filter((i) => !i.pulada && i.ok).length
-  const falhas = itens.filter((i) => !i.ok)
-  const puladas = itens.filter((i) => i.pulada).length
-  const partes = []
-  if (feitas) partes.push(`${feitas} aquecida${feitas > 1 ? 's' : ''}`)
-  if (puladas) partes.push(`${puladas} já quente${puladas > 1 ? 's' : ''}`)
-  if (falhas.length) partes.push(`${falhas.length} falhou${falhas.length > 1 ? 'ram' : ''}`)
   return {
-    ok: !falhas.length,
-    message: partes.join(' · ') || 'nada a fazer',
+    ok: itens.every((i) => i.ok) && itens.some((i) => i.pulada !== NAO_ATIVA),
+    message: resumo(itens, opts),
     itens,
     ultimo: marca.ultimo || null,
   }

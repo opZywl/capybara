@@ -6,6 +6,12 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: a mensagem de aquecer contas
+
+- As contas fora de uso apareciam como "já quente", mesmo paradas, e a simulação
+  dizia que tinha aquecido. Agora a mensagem fala só da conta em uso, e clicar em
+  outra explica que é preciso entrar nela antes.
+
 ### Corrigido: gerenciador de contas instalado pelo Python da Microsoft Store
 
 - O widget não olhava a pasta onde esse Python guarda os programas, e as contas

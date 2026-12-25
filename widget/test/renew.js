@@ -131,6 +131,17 @@ const limpa = () => {
     naoAtivas.length === 2 && naoAtivas.every((i) => /so a conta ativa/.test(i.pulada || '')),
     naoAtivas.map((i) => i.pulada).join(' | '),
   )
+  check('e a mensagem nao diz que elas ja estao quentes', r1.message === '1 aquecida', r1.message)
+  const clicada = await renew.aquecerTodas({ apenas: '2', force: true, incluirDesligadas: true })
+  check(
+    'clicar numa conta que nao esta em uso explica por que nao aqueceu',
+    clicada.ok === false && /só a conta em uso/i.test(clicada.message) && /conta 2/.test(clicada.message),
+    clicada.message,
+  )
+  contasFake = [conta(2), conta(3)]
+  const ninguem = await renew.aquecerTodas({ force: true })
+  check('sem nenhuma conta em uso, diz isso', ninguem.ok === false && /nenhuma conta em uso/.test(ninguem.message), ninguem.message)
+  contasFake = [conta(1, { active: true }), conta(2), conta(3, { alias: 'star' })]
   check(
     'aquece() recusa direto uma conta nao-ativa',
     (await renew.aquece(conta(9), {})).ok === false,
@@ -194,11 +205,13 @@ const limpa = () => {
   const quente = await renew.aquecerTodas({})
   check('conta com a janela no ar nao recebe chamada', claudeChamadas.length === 0)
   check('e o resultado explica o motivo', /ja esta rodando/.test(quente.itens[0].pulada || ''))
+  check('e a mensagem diz que ela ja esta quente', quente.ok === true && quente.message === '1 já quente', quente.message)
   check('sem nada aquecido nao roda o `cswap list --json` a toa', listasJson.length === 0, `${listasJson.length} chamada(s)`)
 
   limpa()
-  await renew.aquecerTodas({ dryRun: true, force: true })
+  const simulado = await renew.aquecerTodas({ dryRun: true, force: true })
   check('--dry-run nao chama nada', claudeChamadas.length === 0)
+  check('e a mensagem nao diz que aqueceu', simulado.message === '1 seria aquecida', simulado.message)
 
   // ---- falha e recuo ----
   fs.rmSync(marcaPath, { force: true })
@@ -216,6 +229,7 @@ const limpa = () => {
   const denovo = await renew.aquecerTodas({})
   check('conta que acabou de falhar nao e martelada', claudeChamadas.length === 0)
   check('e a tela recebe o porque', /falhou ha pouco/.test(denovo.itens[0].pulada || ''))
+  check('e a mensagem nao diz que ela ja esta quente', denovo.message === '1 em recuo após falhar', denovo.message)
 
   // ---- sucesso limpa o recuo ----
   fs.rmSync(marcaPath, { force: true })
