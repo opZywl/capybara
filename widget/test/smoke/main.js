@@ -6,6 +6,8 @@ const path = require('node:path')
 const ROOT = path.join(__dirname, '..', '..')
 const { getUsage } = require(path.join(ROOT, 'usage.js'))
 
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
 let gotResize = false
 let savedConfig = null
 ipcMain.on('resize', () => (gotResize = true))
