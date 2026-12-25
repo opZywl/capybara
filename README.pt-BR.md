@@ -221,10 +221,8 @@ A sessão de 5 horas só começa a contar na primeira mensagem. Ao abrir, o widg
 <td valign="top">
 
 1. Neste PC, abra **⇄** e **backup** e clique em **Exportar todas as contas**.
-2. No outro, [instale o capybara](#instalar), abra o PowerShell na pasta do arquivo e rode `python -m claude_swap import contas.capybara`.
-3. No mesmo PowerShell, rode `python -m claude_swap switch zywl`, com o apelido ou o e-mail da conta que vai usar. Daí em diante, troque pelo widget.
-
-Se o outro PC já tem alguma conta guardada, **Importar de um arquivo**, no mesmo painel, faz o passo 2.
+2. No outro, [instale o capybara](#instalar), abra o mesmo painel e clique em **Importar de um arquivo**.
+3. Clique no nome da conta que vai usar. O Claude Code passa a usar ela.
 
 **O arquivo vale como senha.** É texto puro, e quem pegar esse arquivo entra nas suas contas. Leve em um pendrive, importe logo e apague depois: o login que vai nele pode parar de valer em poucos dias.
 

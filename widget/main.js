@@ -386,6 +386,21 @@ const done = (message, r) => ({
   message: r && !r.ok ? (r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' ') || message : message,
 })
 
+function comNome(numero) {
+  const conta = swap.readAccounts().accounts.find((c) => String(c.number) === String(numero))
+  const nome = conta && (conta.alias || conta.email.split('@')[0])
+  return nome ? `${numero} (${nome})` : String(numero)
+}
+function semContaEmUso() {
+  if (!swap.temContas()) return 'adicione uma conta antes'
+  const { activeNumber, foraDaLista } = swap.readAccounts()
+  if (activeNumber) return null
+  return foraDaLista
+    ? 'a conta que está no Claude Code ainda não foi guardada aqui; adicione ela antes'
+    : 'nenhuma conta em uso; clique no nome de uma para entrar com ela'
+}
+const SO_COM_CONTA_EM_USO = new Set(['auto-once', 'auto-dry', 'renew-all', 'renew-force', 'renew-dry', 'renew-sync'])
+
 const AUTO_RECENTE_MS = 5000
 const AUTO_NO_PAINEL_MS = 60000
 
@@ -410,6 +425,8 @@ async function swapState(rapido = false) {
 
 async function swapAction(action, payload = {}) {
   const id = String(payload.id != null ? payload.id : '')
+  const falta = SO_COM_CONTA_EM_USO.has(action) && semContaEmUso()
+  if (falta) return fail(falta)
   switch (action) {
     case 'state':
       return { ok: true, state: await swapState() }
@@ -442,7 +459,6 @@ async function swapAction(action, payload = {}) {
     // fazer, 3 quis trocar mas nao tinha alvo, 1 erro de verdade.
     case 'auto-once':
     case 'auto-dry': {
-      if (!swap.temContas()) return fail('adicione uma conta antes')
       const args = ['auto', '--once']
       if (action === 'auto-dry') args.push('--dry-run')
       const r = await swap.run(args, { timeout: 90000 })
@@ -510,9 +526,19 @@ async function swapAction(action, payload = {}) {
       return { ok: r.ok, message: r.message, aquecimento: renew.estado(), itens: r.itens }
     }
 
-    case 'switch':
+    case 'switch': {
       if (!IDENT.test(id)) return fail('conta invalida')
-      return done(`conta ${id} ativada`, await swap.run(['switch', id]))
+      const emUso = { ok: true, message: `conta ${comNome(id)} já está em uso` }
+      const login = swap.loginDaConta(id)
+      if (login === 'em-uso') return emUso
+      let r = await swap.run(login === 'sem-login' ? ['switch', id, '--force'] : ['switch', id])
+      if (r.ok && /Already on/.test(r.stdout)) {
+        const { data } = await swap.runJson(['status', '--json'])
+        if (!data || !data.active || data.active.usageStatus !== 'no_credentials') return emUso
+        r = await swap.run(['switch', id, '--force'])
+      }
+      return done(`conta ${comNome(id)} ativada`, r)
+    }
     case 'switch-best':
       return done('trocado para a conta com mais folga', await swap.run(['switch', '--strategy', 'best']))
     case 'switch-rotate':
@@ -896,7 +922,7 @@ function avisaAquecimento(ev) {
 // que estao com a janela parada, uma vez, e nunca na frente do usuario.
 async function garanteAquecimento() {
   if (config.aquecerAoAbrir === false || config.cswap === false) return false
-  if (!swap.temContas()) return false
+  if (semContaEmUso()) return false
   try {
     const antes = renew.estado()
     if (!antes.frias) {
@@ -935,7 +961,7 @@ const INTERVALO_SYNC_MS = 20 * 60 * 1000
 let syncTimer = null
 let ultimoAvisoCofre = null
 async function sincronizaCofreAgora() {
-  if (config.cswap === false || !swap.temContas()) return
+  if (config.cswap === false || semContaEmUso()) return
   try {
     const r = await renew.sincronizaCofre()
     if (r.pulado) {

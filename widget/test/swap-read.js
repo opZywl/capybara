@@ -53,6 +53,11 @@ cp.execFile = (bin, args, opts, cb) => {
 const swap = require('../swap')
 swap.setStateDir(tmp)
 
+const configVivo = path.join(tmp, '.claude.json')
+const entra = (email, org) =>
+  fs.writeFileSync(configVivo, JSON.stringify({ numStartups: 1, oauthAccount: { emailAddress: email, organizationUuid: org } }))
+entra('dois@exemplo.com', 'org-dois')
+
 const snapshot = () =>
   fs
     .readdirSync(root, { recursive: true })
@@ -140,7 +145,7 @@ check('sequence.json apagado: lista vazia', swap.readAccounts().accounts.length 
 fs.writeFileSync(path.join(root, 'sequence.json'), seqInteira)
 check('3 contas lidas (inclui a fora da rotacao)', d && d.accounts.length === 3)
 check('ordem segue a rotacao do cswap (2, 1, depois o resto)', d.accounts.map((a) => a.number).join(',') === '2,1,3')
-check('conta ativa e a do sequence', d.activeNumber === 2 && d.accounts[0].active && !d.accounts[1].active)
+check('conta ativa e a que esta logada no Claude Code', d.activeNumber === 2 && d.accounts[0].active && !d.accounts[1].active)
 check('conta fora da rotacao marcada como disabled', d.accounts[2].disabled === true && d.accounts[0].disabled === false)
 check('percentuais lidos do cache', d.accounts[1].five.pct === 8 && d.accounts[1].seven.pct === 42)
 check('reset convertido para milissegundos', d.accounts[1].five.resetMs > 0 && d.accounts[1].five.resetMs <= 3600000)
@@ -229,6 +234,58 @@ fs.writeFileSync(caminhoCache, JSON.stringify(base))
 fs.writeFileSync(caminhoSeq, seqBase)
 check('sem a flag volta a contar como na rotacao', swap.readAccounts().accounts.find((a) => a.number === 1).disabled === false)
 
+const ativa = () => {
+  const lido = swap.readAccounts()
+  return { numero: lido.activeNumber, marcadas: lido.accounts.filter((a) => a.active).map((a) => a.number), fora: lido.foraDaLista }
+}
+const ficou = (nome, numero, fora) => {
+  const a = ativa()
+  check(nome, a.numero === numero && a.fora === fora && a.marcadas.join() === (numero == null ? '' : String(numero)), JSON.stringify(a))
+}
+entra('um@exemplo.com', 'org-um')
+ficou('o cswap marca a 2, o Claude Code esta com a 1: vale a 1', 1, false)
+entra('visita@exemplo.com', '')
+ficou('login que nao esta guardado: nenhuma ativa, e avisa que ele esta fora da lista', null, true)
+fs.rmSync(configVivo)
+ficou('ninguem logado: nenhuma ativa', null, false)
+fs.writeFileSync(configVivo, JSON.stringify({ numStartups: 1 }))
+ficou('config sem login: nenhuma ativa', null, false)
+const comOrg = JSON.parse(seqBase)
+comOrg.accounts = {
+  1: { email: 'um@exemplo.com', organizationUuid: '' },
+  2: { email: 'um@exemplo.com', organizationUuid: 'org-a' },
+  3: { email: 'um@exemplo.com', organizationUuid: 'org-b' },
+}
+fs.writeFileSync(caminhoSeq, JSON.stringify(comOrg))
+entra('um@exemplo.com', 'org-b')
+ficou('mesmo e-mail em varias organizacoes: a da organizacao logada', 3, false)
+entra('um@exemplo.com', null)
+ficou('login pessoal nao se passa pelo da empresa', 1, false)
+entra('um@exemplo.com', 'org-c')
+ficou('organizacao que ninguem guardou fica fora da lista', null, true)
+fs.writeFileSync(caminhoSeq, seqBase)
+entra('um@exemplo.com', 'org-um')
+swap.readAccounts()
+fs.writeFileSync(configVivo, '{"oauthAccount": {"emailAddress": "do')
+ficou('config do Claude pego no meio da escrita: vale a ultima leitura boa', 1, false)
+const perfil = path.join(tmp, 'perfil')
+fs.mkdirSync(perfil)
+fs.writeFileSync(path.join(perfil, '.claude.json'), '{"oauthAcc')
+process.env.CLAUDE_CONFIG_DIR = perfil
+ficou('config ilegivel e nunca lido: fica com a conta que o cswap marcou', 2, false)
+fs.writeFileSync(path.join(perfil, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'tres@exemplo.com' } }))
+ficou('com CLAUDE_CONFIG_DIR, vale o login de la, igual o cswap', 3, false)
+delete process.env.CLAUDE_CONFIG_DIR
+entra('um@exemplo.com', 'org-um')
+const configAntigo = path.join(tmp, '.claude', '.config.json')
+fs.mkdirSync(path.dirname(configAntigo), { recursive: true })
+fs.writeFileSync(configAntigo, '')
+ficou('config antigo vazio nao conta', 1, false)
+fs.writeFileSync(configAntigo, JSON.stringify({ oauthAccount: { emailAddress: 'dois@exemplo.com' } }))
+ficou('config antigo com conteudo tem prioridade, igual o cswap', 2, false)
+fs.rmSync(configAntigo)
+entra('dois@exemplo.com', 'org-dois')
+
 const TOKEN_FALSO = 'token-falso-que-nao-pode-vazar'
 const credDir = path.join(root, 'credentials')
 fs.mkdirSync(credDir, { recursive: true })
@@ -303,6 +360,57 @@ fs.writeFileSync(path.join(casa, '.claude', '.config.json'), JSON.stringify({ oa
 check('config legado em .claude/.config.json tem prioridade, igual o cswap', swap.loginVivo(casa).email === 'legado@exemplo.com')
 fs.rmSync(credVivo, { force: true })
 check('sem arquivo de credencial, loginVivo diz que nao leu', swap.loginVivo(casa).lido === false)
+
+const credencial = path.join(tmp, '.claude', '.credentials.json')
+const tokens = (expiresAt, sufixo = '') => oauth({ accessToken: `${TOKEN_FALSO}${sufixo}`, refreshToken: `${TOKEN_FALSO}${sufixo}`, expiresAt })
+const login = (nome, esperado, numero = 1) => {
+  const antes = snapshot()
+  const veio = swap.loginDaConta(numero)
+  check(nome, veio === esperado && snapshot() === antes, veio)
+}
+const noSistema = (sistema, fn) => {
+  Object.defineProperty(process, 'platform', { ...sistemaReal, value: sistema })
+  const pasta = swap.backupRoot()
+  if (pasta !== root) fs.cpSync(root, pasta, { recursive: true })
+  try {
+    fn()
+  } finally {
+    if (pasta !== root) fs.rmSync(pasta, { recursive: true, force: true })
+    Object.defineProperty(process, 'platform', sistemaReal)
+  }
+}
+entra('um@exemplo.com', 'org-um')
+fs.writeFileSync(credencial, JSON.stringify(tokens(2000)))
+gravaCofre(tokens(2000))
+noSistema('darwin', () => login('no macOS o login mora no Keychain: so o cswap sabe', 'nao-sei'))
+noSistema(process.platform === 'darwin' ? 'linux' : process.platform, () => {
+  login('conta logada e com token: em uso', 'em-uso')
+  login('as outras nao estao em uso', 'outra', 2)
+  login('conta que nao existe', 'outra', 77)
+  gravaCofre(tokens(1000, '-velho'))
+  login('o Claude Code renovou o token depois do cofre: continua em uso', 'em-uso')
+  gravaCofre(tokens(3000, '-novo'))
+  login('o cofre tem um login mais novo, de um import por exemplo: precisa entrar', 'sem-login')
+  gravaCofre(oauth({ accessToken: TOKEN_FALSO }))
+  login('sem data pra comparar, vale o que esta em uso', 'em-uso')
+  fs.rmSync(cofre1)
+  login('sem copia no cofre tambem', 'em-uso')
+  fs.writeFileSync(credencial, JSON.stringify(oauth({ accessToken: '', refreshToken: '' })))
+  login('o Claude Code apagou os tokens: precisa entrar', 'sem-login')
+  fs.writeFileSync(credencial, '{"claudeAiOauth": {"acc')
+  login('credencial ilegivel: so o cswap sabe', 'nao-sei')
+  fs.rmSync(credencial)
+  login('nome certo e nenhuma credencial (config trazido de outro PC): precisa entrar', 'sem-login')
+  const comChave = JSON.parse(seqBase)
+  comChave.accounts['1'].kind = 'api_key'
+  fs.writeFileSync(caminhoSeq, JSON.stringify(comChave))
+  login('conta de chave de API sem a chave no config: precisa entrar', 'sem-login')
+  fs.writeFileSync(configVivo, JSON.stringify({ primaryApiKey: TOKEN_FALSO, oauthAccount: { emailAddress: 'um@exemplo.com' } }))
+  login('com a chave no config: em uso', 'em-uso')
+  fs.writeFileSync(caminhoSeq, seqBase)
+  fs.rmSync(configVivo)
+  login('ninguem logado', 'outra')
+})
 
 ;(async () => {
   const LOOP = '"C:\\Python\\Scripts\\cswap.exe" auto --threshold 85 --strategy consume-first --interval 60'

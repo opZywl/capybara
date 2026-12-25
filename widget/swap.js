@@ -283,9 +283,16 @@ function cofreDe(numero, email, { semCache = false } = {}) {
   return tokens
 }
 
+function configDoClaude(pasta, base) {
+  const antigo = path.join(pasta, '.config.json')
+  try {
+    const st = fs.statSync(antigo)
+    if (st.isFile() && st.size) return antigo
+  } catch {}
+  return path.join(base, '.claude.json')
+}
 function configVivo(home) {
-  const legado = path.join(home, '.claude', '.config.json')
-  return readJson(fs.existsSync(legado) ? legado : path.join(home, '.claude.json'))
+  return readJson(configDoClaude(path.join(home, '.claude'), home))
 }
 function credencialViva(home) {
   return readJson(path.join(home, '.claude', '.credentials.json'))
@@ -310,6 +317,44 @@ function mesmaGeracao(numero, email, home = os.homedir()) {
   } catch {}
   const vivo = refreshDe(credencialViva(home))
   return !!vivo && vivo === refreshDe(cofre)
+}
+
+function perfilDoClaude() {
+  const base = process.env.CLAUDE_CONFIG_DIR || os.homedir()
+  const pasta = process.env.CLAUDE_CONFIG_DIR || path.join(base, '.claude')
+  return { config: configDoClaude(pasta, base), credencial: path.join(pasta, '.credentials.json') }
+}
+let loginLido = { config: null, carimbo: null, quem: null }
+function quemEstaLogado() {
+  const { config } = perfilDoClaude()
+  const carimbo = carimboDe(config)
+  if (loginLido.config !== config) loginLido = { config, carimbo: null, quem: null }
+  if (loginLido.carimbo === carimbo) return loginLido.quem
+  const dados = carimbo === 'ausente' ? {} : readJson(config)
+  if (dados) {
+    const oa = dados.oauthAccount || {}
+    loginLido = { config, carimbo, quem: { email: oa.emailAddress || null, org: oa.organizationUuid || '', chave: !!dados.primaryApiKey } }
+  }
+  return loginLido.quem
+}
+function ehDeQuem(conta, quem) {
+  if (!quem || !quem.email || conta.email !== quem.email) return false
+  return conta.organizationUuid === undefined || (conta.organizationUuid || '') === quem.org
+}
+
+function loginDaConta(numero) {
+  const conta = contasGuardadas()[String(numero)]
+  const quem = quemEstaLogado()
+  if (!conta || !ehDeQuem(conta, quem)) return 'outra'
+  if (process.platform === 'darwin') return 'nao-sei'
+  if (conta.kind === 'api_key') return quem.chave ? 'em-uso' : 'sem-login'
+  const { credencial } = perfilDoClaude()
+  if (carimboDe(credencial) === 'ausente') return 'sem-login'
+  const vivo = tokensDe(readJson(credencial))
+  if (!vivo.lido) return 'nao-sei'
+  const cofre = cofreDe(numero, conta.email, { semCache: true })
+  const cofreMaisNovo = cofre.temAccess && cofre.expira != null && vivo.expira != null && cofre.expira > vivo.expira
+  return !vivo.temAccess || cofreMaisNovo ? 'sem-login' : 'em-uso'
 }
 
 function entryFor(seqAccount, number, usage, activeNumber, inRotation) {
@@ -348,7 +393,9 @@ function readAccounts() {
 
   const cache = readJson(path.join(root, 'cache', 'usage.json'))
   const table = cache && cache.schemaVersion === CACHE_SCHEMA && cache.accounts ? cache.accounts : {}
-  const activeNumber = Number(seq.activeAccountNumber) || null
+  const quem = quemEstaLogado()
+  const logada = quem && Object.keys(seq.accounts).find((n) => ehDeQuem(seq.accounts[n], quem))
+  const activeNumber = Number(quem ? logada : seq.activeAccountNumber) || null
   const rotation = Array.isArray(seq.sequence) ? seq.sequence.map(Number) : []
   const known = Object.keys(seq.accounts)
     .map(Number)
@@ -375,7 +422,7 @@ function readAccounts() {
     if (nextPollMs == null || ms < nextPollMs) nextPollMs = ms
   }
 
-  return { activeNumber, accounts, nextPollMs, staleCache: !cache }
+  return { activeNumber, foraDaLista: !!(quem && quem.email && !activeNumber), accounts, nextPollMs, staleCache: !cache }
 }
 
 const nomeDoBin = () => (process.platform === 'win32' ? 'cswap.exe' : 'cswap')
@@ -856,6 +903,7 @@ module.exports = {
   readMappings,
   cofreDe,
   loginVivo,
+  loginDaConta,
   mesmaGeracao,
   autoSalvoVivo,
   readLog,

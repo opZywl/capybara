@@ -137,6 +137,11 @@ O arquivo sai como `contas.capybara` (o `.cswap` de exportações antigas contin
 abrindo). No outro PC o gerenciador precisa estar instalado antes, o que o
 `capybara.cmd` já faz.
 
+Importar guarda as contas, mas não entra em nenhuma: depois, clique no nome da
+que vai usar. A conta marcada é sempre a que está logada no Claude Code. Clicar
+nela só faz alguma coisa se o login dela sumiu de lá ou se o arquivo trouxe um
+mais novo.
+
 Duas coisas importantes: o arquivo sai em **texto puro**, então quem tiver ele
 entra na conta. Passe por pendrive e apague depois. E o login exportado **vale
 por poucos dias**, então importe logo; passando disso, exporte de novo.

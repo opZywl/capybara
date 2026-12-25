@@ -1407,6 +1407,41 @@ app.whenReady().then(async () => {
   win.webContents.send('accounts', null)
   check('com as contas desligadas, o convite leva pras configuracoes', (await waitFor(async () => /desligadas/.test(await texto('limits-vazio-tit')))) && (await js(`document.getElementById('limits-ajuda').click(); document.body.classList.contains('settings-open')`)))
   await js(`document.getElementById('set-cancel').click(); currentConfig = window.cfgAntes; true`)
+  const semNinguem = { ...CONTAS, activeNumber: null, foraDaLista: false, accounts: CONTAS.accounts.map((c) => ({ ...c, active: false })) }
+  win.webContents.send('real-usage', null)
+  win.webContents.send('accounts', semNinguem)
+  check(
+    'contas guardadas e nenhuma no Claude Code: diz pra clicar no nome de uma',
+    (await waitFor(async () => (await texto('limits-vazio-tit')) === 'Nenhuma conta em uso')) &&
+      /clique no nome/i.test(await texto('limits-vazio-txt')) &&
+      !(await visivel('limits-ajuda')) &&
+      !(await visivel('account-chip')),
+    await texto('limits-vazio'),
+  )
+  win.webContents.send('accounts', { ...semNinguem, foraDaLista: true })
+  check(
+    'login que nao esta guardado: avisa antes de trocar e oferece adicionar',
+    (await waitFor(async () => /fora da lista/.test(await texto('limits-vazio-tit')))) &&
+      (await texto('limits-ajuda')) === 'Adicionar conta' &&
+      (await js(`document.getElementById('limits-ajuda').click(); document.body.classList.contains('swap-open') && swapView`)) === 'add',
+    await texto('limits-vazio'),
+  )
+  await waitFor(() => js(`!swapBusy`))
+  await js(`document.getElementById('sw-close').click()`)
+  win.webContents.send('accounts', CONTAS)
+  await waitFor(() => visivel('account-chip'))
+  const trocas = () => swapCalls.filter((c) => c.action === 'switch').map((c) => c.payload.id)
+  swapCalls.length = 0
+  await js(`document.querySelector('#accounts-list .acs-item.active .acs-row').click()`)
+  check('clicar na conta marcada pede pra entrar com ela (o cswap decide se precisa)', await waitFor(async () => trocas().join() === '1'), trocas().join())
+  await waitFor(() => js(`!swapBusy`))
+  await js(`openSwap(null, 'contas')`)
+  await waitFor(() => js(`!swapBusy && !!document.querySelector('#sw-accounts .swa.active')`))
+  swapCalls.length = 0
+  await js(`document.querySelector('#sw-accounts .swa.active').click()`)
+  check('no painel de contas tambem', await waitFor(async () => trocas().join() === '1'), trocas().join())
+  await waitFor(() => js(`!swapBusy`))
+  await js(`document.getElementById('sw-close').click()`)
   win.webContents.send('accounts', { erro: 'falhou', accounts: [] })
   check('erro ao ler as contas aparece na tela', await waitFor(async () => (await visivel('acs-erro')) && /falhou/.test(await texto('acs-erro'))))
   win.webContents.send('accounts', CONTAS)

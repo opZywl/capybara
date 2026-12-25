@@ -6,6 +6,19 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: a conta marcada é a que está no Claude Code
+
+- O widget marcava a conta que o `cswap` anotou por último, e ela podia não ser
+  a que está logada: acontece depois de importar contas em um PC novo ou de usar
+  `/login`. Agora vale o login de verdade.
+- Clicar na conta marcada não fazia nada. Agora o clique entra com ela quando o
+  login dela sumiu do Claude Code, ou quando você importou um mais novo. Se ela
+  já está em uso, nada muda.
+- Sem conta em uso, a tela diz para clicar no nome de uma. Se o login do Claude
+  Code não está na lista, oferece adicionar antes de trocar.
+- "Checar agora", "Simular" e o aquecimento avisam quando não há conta em uso.
+  Antes respondiam que estava tudo certo.
+
 ### Corrigido: a primeira conta entra pelo widget
 
 - Sem conta nenhuma, o painel ⇄ dizia "não encontrado" mesmo com o gerenciador

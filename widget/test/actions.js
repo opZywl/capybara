@@ -15,11 +15,20 @@ let ultimoAuto = null
 const mexidos = []
 const AUTO_PARADO = { running: false, incerto: false, pid: null, threshold: null, strategy: null, mine: false }
 let autoFake = { ...AUTO_PARADO }
+const CONTAS = [
+  { number: 1, alias: 'zywl', email: 'zywl@lucas-lima.dev', active: true },
+  { number: 2, alias: null, email: 'contato@lucas-lima.dev', active: false },
+]
+let lidasFake = { activeNumber: 1, foraDaLista: false, accounts: CONTAS, nextPollMs: null, staleCache: false }
+let loginFake = 'outra'
+let respostas = []
+let statusFake = null
 const swapFake = {
   instalado: () => true,
   temContas: () => true,
   isPresent: () => true,
-  readAccounts: () => ({ activeNumber: 1, accounts: [], nextPollMs: null, staleCache: false }),
+  readAccounts: () => lidasFake,
+  loginDaConta: () => loginFake,
   readSettings: async () => ({
     path: 'settings.json',
     values: {
@@ -47,9 +56,12 @@ const swapFake = {
   backupRoot: () => 'raiz',
   run: async (args, opts) => {
     chamadas.push({ args, opts: opts || null })
-    return { ok: true, code: 0, stdout: 'ok', stderr: '' }
+    return { ok: true, code: 0, stdout: 'ok', stderr: '', ...respostas.shift() }
   },
-  runJson: async () => ({ ok: true, data: null, error: null }),
+  runJson: async (args) => {
+    chamadas.push({ args, opts: null })
+    return { ok: true, data: statusFake, error: null }
+  },
 }
 
 let handler = null
@@ -96,7 +108,7 @@ require(path.join(__dirname, '..', 'main.js'))
 Module._load = carregar
 
 const results = []
-const check = (nome, ok) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${nome}`)
+const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${nome}${!ok && extra ? ` :: ${extra}` : ''}`)
 
 async function argv(acao, payload) {
   chamadas.length = 0
@@ -121,6 +133,46 @@ async function recusa(nome, acao, payload) {
   }
 
   await esperado('trocar de conta', 'switch', { id: 2 }, ['switch', '2'])
+  loginFake = 'em-uso'
+  const jaEmUso = await argv('switch', { id: 1 })
+  check('clicar na conta que ja esta em uso nao chama o cswap', jaEmUso.args.length === 0 && jaEmUso.r.ok, JSON.stringify(jaEmUso.args))
+  check('e diz que ela ja esta em uso', /zywl.*já está em uso/.test(jaEmUso.r.message), jaEmUso.r.message)
+  loginFake = 'sem-login'
+  await esperado('conta marcada, mas sem login no Claude Code: entra com ela', 'switch', { id: 1 }, ['switch', '1', '--force'])
+  loginFake = 'nao-sei'
+  const JA = { stdout: 'Already on Account-1 (zywl@lucas-lima.dev)\nTo rewrite the live login from the stored backup, run: cswap --switch-to 1 --force' }
+  respostas = [JA]
+  statusFake = { active: { number: 1, usageStatus: 'no_credentials' } }
+  const semSaber = await argv('switch', { id: 1 })
+  check(
+    'sem conseguir ler o login: pergunta pro cswap e entra se faltar credencial',
+    igual(semSaber.args, [['switch', '1'], ['status', '--json'], ['switch', '1', '--force']]) && semSaber.r.ok,
+    JSON.stringify(semSaber.args),
+  )
+  respostas = [JA]
+  statusFake = { active: { number: 1, usageStatus: 'ok' } }
+  const estavaBem = await argv('switch', { id: 1 })
+  check(
+    'e nao troca nada se o cswap diz que ela esta bem',
+    igual(estavaBem.args, [['switch', '1'], ['status', '--json']]) && /já está em uso/.test(estavaBem.r.message),
+    `${JSON.stringify(estavaBem.args)} ${estavaBem.r.message}`,
+  )
+  statusFake = null
+  loginFake = 'outra'
+  respostas = [{ ok: false, code: 1, stdout: '', stderr: 'Error: Account-2 has no stored credentials.' }]
+  const naoFoi = await argv('switch', { id: 2 })
+  check('troca recusada pelo cswap nao vira sucesso', naoFoi.r.ok === false && /no stored credentials/.test(naoFoi.r.message), naoFoi.r.message)
+
+  lidasFake = { ...lidasFake, activeNumber: null }
+  for (const acao of ['auto-once', 'auto-dry', 'renew-all', 'renew-force', 'renew-dry', 'renew-sync']) {
+    const v = await argv(acao, {})
+    check(`${acao} sem conta em uso: diz o que fazer, em vez de dizer que esta tudo certo`, !v.r.ok && !v.args.length && /nenhuma conta em uso/.test(v.r.message), v.r.message)
+  }
+  lidasFake = { ...lidasFake, foraDaLista: true }
+  const visita = await argv('auto-once', {})
+  check('com um login fora da lista, manda adicionar ele', !visita.r.ok && !visita.args.length && /adicione/.test(visita.r.message), visita.r.message)
+  lidasFake = { ...lidasFake, activeNumber: 1, foraDaLista: false }
+
   await esperado('conta com mais folga', 'switch-best', {}, ['switch', '--strategy', 'best'])
   await esperado('rotacionar', 'switch-rotate', {}, ['switch'])
   await esperado('proxima disponivel', 'switch-next', {}, ['switch', '--strategy', 'next-available'])

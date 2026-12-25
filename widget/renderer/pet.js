@@ -626,6 +626,7 @@ function renderHeat(days) {
 let limitesPorModelo = []
 // contas como estao agora: e o que diz se ainda ha pra onde trocar
 let contasAgora = []
+let loginForaDaLista = false
 function limiteDe(rotulo) {
   const alvo = String(rotulo).toLowerCase()
   const m = limitesPorModelo.find((x) => alvo.startsWith(String(x.name).toLowerCase()))
@@ -732,6 +733,16 @@ const SEM_PORCENTAGEM = {
     botao: 'Abrir configurações',
     tela: 'configuracoes',
   },
+  entrar: {
+    titulo: 'Nenhuma conta em uso',
+    texto: 'O Claude Code não está com nenhuma das contas guardadas aqui. Clique no nome de uma para entrar com ela.',
+  },
+  fora: {
+    titulo: 'Conta em uso fora da lista',
+    texto: 'A conta que está no Claude Code ainda não foi guardada aqui. Adicione antes de trocar, senão vai precisar logar nela de novo.',
+    botao: 'Adicionar conta',
+    tela: 'add',
+  },
   leitura: {
     titulo: 'Esperando a primeira leitura',
     texto: 'A conta está guardada, mas o uso dela ainda não foi lido. Costuma levar um minuto. Se demorar, o selo ao lado do nome diz o motivo.',
@@ -739,7 +750,8 @@ const SEM_PORCENTAGEM = {
 }
 function motivoSemPorcentagem() {
   if (currentConfig.cswap === false) return SEM_PORCENTAGEM.desligadas
-  if (contasAgora.length) return SEM_PORCENTAGEM.leitura
+  if (loginForaDaLista) return SEM_PORCENTAGEM.fora
+  if (contasAgora.length) return contasAgora.some((a) => a.active) ? SEM_PORCENTAGEM.leitura : SEM_PORCENTAGEM.entrar
   return swapState && swapState.present ? SEM_PORCENTAGEM.contas : SEM_PORCENTAGEM.programa
 }
 function renderSemPorcentagem() {
@@ -762,6 +774,7 @@ function renderAccounts(d) {
   wrap.hidden = !list.length && !deuErro
   div.hidden = wrap.hidden
   contasAgora = list
+  loginForaDaLista = !!(list.length && d.foraDaLista)
   renderSemPorcentagem()
   if (!list.length) {
     box.innerHTML = ''
@@ -794,10 +807,7 @@ function renderAccounts(d) {
       modelos
     const cabecalho = item.querySelector('.acs-row')
     cabecalho.title = a.active ? 'conta em uso' : `usar ${name} agora`
-    cabecalho.addEventListener('click', () => {
-      if (a.active) return
-      swapCall('switch', { id: a.number })
-    })
+    cabecalho.addEventListener('click', () => swapCall('switch', { id: a.number }))
     item.addEventListener('contextmenu', (e) => {
       e.preventDefault()
       openCtx(a, e.clientX, e.clientY)
@@ -1228,10 +1238,7 @@ function accountRow(a, cls) {
     seloSaude(a) +
     `<span class="swa-pct">${five} · ${seven}</span>`
   row.title = `${a.email}${a.org ? ` · ${a.org}` : ''}${a.disabled ? ' · fora da rotação' : ''}`
-  row.addEventListener('click', () => {
-    if (a.active) return swapLog(`${name} já é a conta ativa`, false)
-    swapCall('switch', { id: a.number })
-  })
+  row.addEventListener('click', () => swapCall('switch', { id: a.number }))
   row.addEventListener('contextmenu', (e) => {
     e.preventDefault()
     openCtx(a, e.clientX, e.clientY)
