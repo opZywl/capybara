@@ -31,9 +31,9 @@ function Invoke-GitSbx {
     return $out
 }
 
-function New-SyncSandbox {
+function New-SyncSandbox([string]$sufixo = '') {
     $syncPs1 = if ($env:SYNC_PS1) { $env:SYNC_PS1 } else { Join-Path $script:repoReal 'sync.ps1' }
-    $base = Join-Path ([IO.Path]::GetTempPath()) ('capybara-sbx-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    $base = Join-Path ([IO.Path]::GetTempPath()) ('capybara-sbx-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + $sufixo)
     $sbx = @{
         Base = $base
         Raiz = Join-Path $base 'capybara'

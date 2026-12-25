@@ -18,6 +18,7 @@ if (-not $repoRoot) { $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Pat
 
 $commandDiscoveryScript = Join-Path $repoRoot 'lib-command-discovery.ps1'
 if (Test-Path $commandDiscoveryScript) { . $commandDiscoveryScript }
+. "$repoRoot\lib-paths.ps1"
 
 $skillsRoot = Join-Path $repoRoot 'skills'
 $vendorRoot = Join-Path $repoRoot 'vendor\superpowers'
@@ -321,7 +322,7 @@ function Install-SessionStartHook {
         $settings | Add-Member -NotePropertyName 'hooks' -NotePropertyValue ([PSCustomObject]@{}) -Force
     }
     $hooks = $settings.hooks
-    $cmdLine = "cmd /c `"$sessionHook`" session-start"
+    $cmdLine = Get-ComandoHook $sessionHook 'session-start'
     $newEntry = [PSCustomObject]@{
         matcher = 'startup|clear|compact'
         hooks = @([PSCustomObject]@{
@@ -334,7 +335,7 @@ function Install-SessionStartHook {
 
     if ($hooks.PSObject.Properties.Name -contains 'SessionStart') {
         $existing = @($hooks.SessionStart)
-        $filtered = @($existing | Where-Object { -not (Entry-HasCommand $_ 'agent-hooks\run-hook.cmd') })
+        $filtered = @($existing | Where-Object { -not (Entry-HasCommand $_ 'agent-hooks*run-hook.cmd') })
         $hooks.SessionStart = @($filtered) + @($newEntry)
     } else {
         $hooks | Add-Member -NotePropertyName 'SessionStart' -NotePropertyValue @($newEntry) -Force
@@ -353,7 +354,7 @@ function Remove-SessionStartHook {
     if (-not ($settings.PSObject.Properties.Name -contains 'hooks')) { return }
     $hooks = $settings.hooks
     if (-not ($hooks.PSObject.Properties.Name -contains 'SessionStart')) { return }
-    $filtered = @(@($hooks.SessionStart) | Where-Object { -not (Entry-HasCommand $_ 'agent-hooks\run-hook.cmd') })
+    $filtered = @(@($hooks.SessionStart) | Where-Object { -not (Entry-HasCommand $_ 'agent-hooks*run-hook.cmd') })
     $hooks.SessionStart = $filtered
     Copy-Item $settingsPath "$settingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')" -Force
     Save-JsonFile $settingsPath $settings
@@ -466,7 +467,7 @@ function Test-SessionStartInstalled {
         $settings = Read-JsonFile $settingsPath
         if (-not $settings.hooks -or -not $settings.hooks.SessionStart) { return $false }
         foreach ($entry in @($settings.hooks.SessionStart)) {
-            if (Entry-HasCommand $entry 'agent-hooks\run-hook.cmd') { return $true }
+            if (Entry-HasCommand $entry 'agent-hooks*run-hook.cmd') { return $true }
         }
     } catch {
         return $false

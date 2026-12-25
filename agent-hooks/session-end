@@ -13,9 +13,8 @@ mkdir -p "${LOG_DIR}"
 
 # Detecta plataforma e usa o script certo.
 if [[ "${OS:-}" == "Windows_NT" ]] || command -v cmd.exe >/dev/null 2>&1; then
-  # Windows — usa sync.cmd via cmd.exe
   if [[ -f "${REPO_ROOT}/sync.cmd" ]]; then
-    cmd.exe /c "${REPO_ROOT}\\sync.cmd --background" >> "${LOG_DIR}/session-end.log" 2>&1 &
+    "${REPO_ROOT}/sync.cmd" --background >> "${LOG_DIR}/session-end.log" 2>&1 &
   fi
 else
   # Unix — usa sync.sh

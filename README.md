@@ -447,7 +447,7 @@ Your `CLAUDE.md`, your `settings.json` and your skills, agents and commands are 
    .\memoria.cmd ligar
    ```
 
-Done. To send later changes, click **Sincronizar agora** (sync now) in the widget or run `.\sync.cmd`. `ligar` (turn on) also sets up a sync at the end of each Claude Code session, but do not count on it: with Git for Windows installed, it currently does not run. The panel shows how long ago the last one was.
+Done. To send later changes, click **Sincronizar agora** (sync now) in the widget or run `.\sync.cmd`. `ligar` (turn on) also makes capybara send what is new by itself every time you close a Claude Code session. The panel shows how long ago the last one was.
 
 **It is a backup, not two-way sync.** Each time a PC sends, its versions replace the saved ones, even those you did not change there: the last PC to send wins. A memory deleted on the PC stays in the copy. Skills, agents and commands do not: whatever is missing on the PC is deleted from it. Earlier versions stay in the Git history.
 

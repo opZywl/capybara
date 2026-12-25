@@ -7,6 +7,7 @@ $tests = @(
     'test-encoding.ps1',
     'test-sync-dry-run.ps1',
     'test-skills.ps1',
+    'test-hooks.ps1',
     'test-gitignore-policy.ps1',
     'test-command-discovery.ps1',
     'test-permissions.ps1',

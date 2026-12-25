@@ -11,8 +11,6 @@ if [[ ! -f "$SKILL_FILE" ]]; then
   exit 0
 fi
 
-content="$(cat "$SKILL_FILE")"
-
 escape_for_json() {
   local s="$1"
   s="${s//\\/\\\\}"
@@ -23,13 +21,18 @@ escape_for_json() {
   printf '%s' "$s"
 }
 
-escaped="$(escape_for_json "$content")"
-session_context="<EXTREMELY_IMPORTANT>\nYou have Capybara skills.\n\nBelow is the full content of your capybara-using-capybara skill. For all other Capybara skills, use the platform skill tool.\n\n${escaped}\n</EXTREMELY_IMPORTANT>"
+session_context="<EXTREMELY_IMPORTANT>
+You have Capybara skills.
+
+Below is the full content of your capybara-using-capybara skill. For all other Capybara skills, use the platform skill tool.
+
+$(cat "$SKILL_FILE")
+</EXTREMELY_IMPORTANT>"
 context_escaped="$(escape_for_json "$session_context")"
 
 if [[ -n "${CURSOR_PLUGIN_ROOT:-}" ]]; then
   printf '{\n  "additional_context": "%s"\n}\n' "$context_escaped"
-elif [[ -n "${CLAUDE_PLUGIN_ROOT:-}" && -z "${COPILOT_CLI:-}" ]]; then
+elif [[ -n "${CLAUDE_PLUGIN_ROOT:-}${CLAUDE_PROJECT_DIR:-}" && -z "${COPILOT_CLI:-}" ]]; then
   printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$context_escaped"
 else
   printf '{\n  "additionalContext": "%s"\n}\n' "$context_escaped"

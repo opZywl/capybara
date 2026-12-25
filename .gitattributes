@@ -1,6 +1,7 @@
 # Keep cross-platform scripts stable.
 *.sh text eol=lf
 agent-hooks/session-start text eol=lf
+agent-hooks/session-end text eol=lf
 agent-hooks/run-hook.cmd text eol=lf
 hooks/pre-commit text eol=lf
 hooks/pre-push text eol=lf

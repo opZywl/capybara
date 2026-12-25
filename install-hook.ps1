@@ -48,7 +48,7 @@ if (Test-Path $settingsPath) {
     $settings = [PSCustomObject]@{}
 }
 
-$cmdLine = "cmd /c `"$syncCmd`" --background"
+$cmdLine = Get-ComandoHook $syncCmd '--background'
 
 if (-not ($settings.PSObject.Properties.Name -contains 'hooks')) {
     $settings | Add-Member -NotePropertyName 'hooks' -NotePropertyValue ([PSCustomObject]@{}) -Force

@@ -91,6 +91,10 @@ function Get-MemoriaBloqueio {
     return $null
 }
 
+function Get-ComandoHook([string]$script, [string]$argumentos) {
+    return '"' + $script.Replace('\', '/') + '" ' + $argumentos
+}
+
 function Test-IsCapybaraSyncEntry($entry) {
     $comandos = @($entry.command) + @($entry.hooks | ForEach-Object { $_.command })
     return @($comandos -match 'sync\.(cmd|sh).*--background').Count -gt 0

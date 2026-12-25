@@ -445,7 +445,7 @@ Vão junto o seu `CLAUDE.md`, o `settings.json` e as suas skills, agentes e coma
    .\memoria.cmd ligar
    ```
 
-Pronto. Para enviar o que mudar depois, clique em **Sincronizar agora** no widget ou rode `.\sync.cmd`. O `ligar` também prepara um envio para o fim de cada sessão do Claude Code, mas não conte com ele: com o Git para Windows instalado, hoje ele não roda. O painel mostra há quanto tempo foi o último envio.
+Pronto. Para enviar o que mudar depois, clique em **Sincronizar agora** no widget ou rode `.\sync.cmd`. O `ligar` também faz o capybara enviar sozinho o que há de novo sempre que você fecha uma sessão do Claude Code. O painel mostra há quanto tempo foi o último envio.
 
 **É um backup, não uma sincronização de mão dupla.** Cada envio grava as versões deste PC por cima das guardadas, até as que você não mudou aqui: fica valendo a do último PC que enviou. Uma memória apagada no PC continua na cópia. Skills, agentes e comandos não: o que falta no PC é apagado dela. As versões anteriores continuam no histórico do Git.
 
