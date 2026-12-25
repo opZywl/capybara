@@ -1,0 +1,61 @@
+name: Report a bug
+description: Something does not work as it should. / Algo não funciona como deveria.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The more details, the faster it gets fixed.
+        You can write in English or Portuguese. / Pode escrever em português.
+
+        **Do not post tokens or account emails,** not even in pictures of the widget: cover them first.
+        **Não publique tokens nem e-mails das contas,** nem em imagem do widget: cubra antes.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen? / Onde aconteceu?
+      options:
+        - Widget
+        - Accounts and auto-switch / Contas e troca automática
+        - Repositories panel / Painel de repositórios
+        - Skills and slash commands / Skills e comandos de barra
+        - Memory backup / Backup das memórias
+        - Install or launcher (capybara.cmd, bootstrap.cmd) / Instalação ou abertura
+        - Other / Outro
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: Describe the problem and the message, if one shows up. / Descreva o problema e a mensagem, se aparecer.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce / Como reproduzir
+      placeholder: |
+        1. Opened capybara.cmd ...
+        2. Clicked ...
+        3. Saw ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / O que você esperava?
+  - type: input
+    id: versions
+    attributes:
+      label: Versions / Versões
+      description: Run git --version, node --version and python --version. / Rode esses três comandos.
+      placeholder: Windows 11, Git 2.51, Node 22.20, Python 3.13
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        In the widget, the box icon has "diagnóstico e manutenção", with "Erros do widget" and "Diagnóstico". Paste what shows up there. It may show your user name, folders and emails: remove what you don't want to publish.
+        No widget, o ícone da caixa tem "diagnóstico e manutenção", com "Erros do widget" e "Diagnóstico". Cole o que aparecer. Pode mostrar o seu nome de usuário, pastas e e-mails: apague o que não quiser publicar.
+      render: shell

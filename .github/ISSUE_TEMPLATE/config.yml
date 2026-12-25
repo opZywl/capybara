@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/opZywl/capybara/security/advisories/new
+    about: Security flaws are handled privately. Do not open a public issue. / Falhas de segurança são tratadas em privado.
+  - name: Troubleshooting
+    url: https://github.com/opZywl/capybara/blob/main/README.md#troubleshooting
+    about: No accounts in the list, auto-switch not switching and other common cases.
+  - name: Se algo não funcionar
+    url: https://github.com/opZywl/capybara/blob/main/README.pt-BR.md#se-algo-n%C3%A3o-funcionar
+    about: Nenhuma conta na lista, a troca automática não troca e outros casos comuns.

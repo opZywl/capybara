@@ -1,0 +1,130 @@
+name: widget
+
+on:
+  push:
+    paths:
+      - 'widget/**'
+      - '.github/workflows/widget.yml'
+  pull_request:
+    paths:
+      - 'widget/**'
+
+jobs:
+  testes:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: widget/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+
+      # Node puro: nao precisam de janela nem do binario do Electron.
+      - name: Bridge preload/renderer
+        run: npm run test:parity
+
+      - name: Integridade do pacote
+        run: npm run test:pacote
+
+      - name: Contagem de tokens e sessao
+        run: npm run test:usage
+
+      - name: Tick, envios ao painel e janela
+        run: |
+          npm run test:tick
+          npm run test:envios
+          npm run test:janela
+
+      - name: Leitura do estado das contas
+        run: npm run test:swap
+
+      - name: Cache e custo das leituras do cswap
+        run: |
+          npm run test:swap-cache
+          npm run test:swap-custo
+
+      - name: Aquecimento pelo claude.cmd
+        run: npm run test:renew-cmd
+
+      - name: Ordem da atividade em tempo real
+        run: npm run test:log
+
+      - name: Argv de cada acao
+        run: npm run test:actions
+
+      - name: Scripts do capybara e bloqueios
+        run: npm run test:capy
+
+      - name: Atalhos de inicializacao e area de trabalho
+        run: npm run test:autostart
+
+      - name: Uma janela so por vez
+        run: npm run test:instancia
+
+      - name: Fechar esconde na bandeja
+        run: npm run test:bandeja
+
+      - name: Pull em repositorios descartaveis
+        run: |
+          git config --global user.email "ci@exemplo.com"
+          git config --global user.name "CI"
+          npm run test:pull
+
+      - name: Varredura git dos projetos
+        run: npm run test:scan
+
+  # O que quebrou duas vezes foi o empacotamento, entao ele roda a cada push.
+  pacote:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: widget/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Gerar o executavel
+        run: npm run dist:win
+      - name: Conferir que o executavel saiu
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/Capybara.exe"
+          if (-not (Test-Path $exe)) { throw "Capybara.exe nao foi gerado" }
+          "tamanho: $([math]::Round((Get-Item $exe).Length/1MB,1)) MB"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capybara-win
+          path: widget/dist/*.zip
+          retention-days: 14
+
+  # Abre janela de verdade: separado, pra uma falha aqui nao esconder o resto.
+  interface:
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: widget/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Baixar o binario do Electron
+        run: node node_modules/electron/install.js
+      - name: Cliques e o que aparece na tela
+        run: npm run test:smoke

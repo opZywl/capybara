@@ -1,0 +1,138 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Nenhuma memoria neste repo
+        run: |
+          achados="$(git ls-files -- backups memory '*/memory/*' '*.jsonl')"
+          test -z "$achados" || (echo "Memoria no repo errado, o lugar dela e o capybara-memory:"; echo "$achados"; exit 1)
+
+      - name: Validar manifests e skills Capybara
+        run: |
+          set -e
+          python -m json.tool .codex-plugin/plugin.json >/dev/null
+          python -m json.tool .claude-plugin/plugin.json >/dev/null
+          python -m json.tool .cursor-plugin/plugin.json >/dev/null
+          python -m json.tool gemini-extension.json >/dev/null
+          bash doctor.sh --ci
+          bash skills.sh verify
+
+      - name: Secret scan (mesma logica do pre-commit hook)
+        run: |
+          set -e
+          bash hooks/pre-commit-ci.sh || (echo "Secret scan falhou"; exit 1)
+        continue-on-error: false
+
+      - name: Validar scripts shell com shellcheck
+        run: |
+          sudo apt-get install -y shellcheck
+          for f in *.sh lib-paths.sh tests/*.sh hooks/pre-commit; do
+            [[ -f "$f" ]] || continue
+            shellcheck -S warning "$f" || echo "shellcheck issues em $f (warning level)"
+          done
+        continue-on-error: true
+
+      - name: Test suite (encoding bash)
+        run: |
+          chmod +x tests/run-all.sh
+          bash tests/run-all.sh
+
+  harness-matrix:
+    runs-on: ubuntu-latest
+    name: Manifest (${{ matrix.harness }})
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - harness: claude-code
+            manifest: .claude-plugin/plugin.json
+            hook_event: SessionStart
+            check: |
+              python -m json.tool .claude-plugin/plugin.json >/dev/null
+              python -m json.tool .claude-plugin/marketplace.json >/dev/null
+              # SessionStart + SessionEnd configurados
+              grep -q '"SessionStart"' agent-hooks/hooks.json
+              grep -q '"SessionEnd"' agent-hooks/hooks.json
+              # marketplace renomeado pra opzywl
+              grep -q '"name": "opzywl"' .claude-plugin/marketplace.json
+              # >=15 skills capybara-* presentes (padrao atual; usa -ge pra nao quebrar quando adicionar mais)
+              count=$(find skills -maxdepth 1 -mindepth 1 -type d -name 'capybara-*' | wc -l)
+              test "$count" -ge 15
+              # checks explicitos das skills core (caso adicionem skills extras, essas continuam obrigatorias)
+              for required in capybara-using-capybara capybara-brainstorming capybara-writing-plans \
+                              capybara-systematic-debugging capybara-test-driven-development \
+                              capybara-gitignore-hygiene capybara-subagent-driven-development \
+                              capybara-finishing-a-development-branch capybara-writing-skills; do
+                test -f "skills/${required}/SKILL.md" || (echo "FALTA skill core: ${required}"; exit 1)
+              done
+          - harness: cursor
+            manifest: .cursor-plugin/plugin.json
+            hook_event: sessionStart
+            check: |
+              python -m json.tool .cursor-plugin/plugin.json >/dev/null
+              grep -q '"sessionStart"' agent-hooks/hooks-cursor.json
+              grep -q '"sessionEnd"' agent-hooks/hooks-cursor.json
+          - harness: codex-cli
+            manifest: .codex-plugin/plugin.json
+            hook_event: na
+            check: |
+              python -m json.tool .codex-plugin/plugin.json >/dev/null
+              test -f AGENTS.md
+          - harness: opencode
+            manifest: .opencode/plugins/capybara.js
+            hook_event: na
+            check: |
+              test -f .opencode/plugins/capybara.js
+              test -f .opencode/INSTALL.md
+              node --check .opencode/plugins/capybara.js
+          - harness: gemini-cli
+            manifest: gemini-extension.json
+            hook_event: na
+            check: |
+              python -m json.tool gemini-extension.json >/dev/null
+              test -f GEMINI.md
+          - harness: copilot-cli
+            manifest: .claude-plugin/plugin.json
+            hook_event: na
+            check: |
+              # Copilot CLI reusa o manifest do Claude Code mas com env COPILOT_CLI=1
+              # session-start ja trata isso (emite additionalContext top-level)
+              grep -q "COPILOT_CLI" agent-hooks/session-start
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Setup Node (opencode)
+        if: matrix.harness == 'opencode'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validar manifest ${{ matrix.harness }}
+        run: |
+          set -e
+          echo "=== Harness: ${{ matrix.harness }} ==="
+          echo "=== Manifest: ${{ matrix.manifest }} ==="
+          test -f "${{ matrix.manifest }}" || (echo "Manifest ausente"; exit 1)
+          ${{ matrix.check }}
+          echo "OK: ${{ matrix.harness }} manifest valido"
