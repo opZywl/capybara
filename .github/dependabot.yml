@@ -9,8 +9,12 @@ updates:
       prefix: "chore: (deps) "
     groups:
       widget:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: [minor, patch]
+      seguranca:
+        applies-to: security-updates
+        patterns: ["*"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
