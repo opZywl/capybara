@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="46 76 420 360" role="img" aria-label="capybara">
+<title>capybara</title>
+<style>.b{animation:b 6s cubic-bezier(.45,0,.55,1) infinite}.r{transform-origin:256px 424px;animation:r 6s ease-in-out infinite}
+@keyframes b{0%,58%{transform:translateX(-190px)}82%,to{transform:translateX(420px)}}
+@keyframes r{0%,to{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}
+@media (prefers-reduced-motion:reduce){.b,.r{animation:none}.b{transform:translateX(-190px)}}</style>
+<clipPath id="l"><path d="M90 241h333v22h-20v22h-18v21h-18v21h-56v-21h-18v-21h-18v-22h-36v22h-18v21h-18v21h-56v-21h-18v-21h-18v-22h-21z"/></clipPath>
+<g class="r"><path fill="#e66a37" d="M99 89h60v62h34v-28h128v28h34v-62h60v62h-25v40h33v120h28v87h-28v26h-333v-26h-28v-87h28v-120h33v-40h-24z"/><path fill="#1a1a1a" d="M90 241h333v22h-20v22h-18v21h-18v21h-56v-21h-18v-21h-18v-22h-36v22h-18v21h-18v21h-56v-21h-18v-21h-18v-22h-21z"/><g clip-path="url(#l)"><g class="b"><path fill="#fff" fill-opacity=".9" d="M128 230h44l-54 110h-44z"/><path fill="#fff" fill-opacity=".9" d="M190 230h16l-54 110h-16z"/></g></g></g>
+</svg>
