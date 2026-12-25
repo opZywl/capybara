@@ -16,9 +16,9 @@ jobs:
       run:
         working-directory: widget
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -88,8 +88,8 @@ jobs:
       run:
         working-directory: widget
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -103,7 +103,7 @@ jobs:
           $exe = "dist/win-unpacked/Capybara.exe"
           if (-not (Test-Path $exe)) { throw "Capybara.exe nao foi gerado" }
           "tamanho: $([math]::Round((Get-Item $exe).Length/1MB,1)) MB"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: capybara-win
           path: widget/dist/*.zip
@@ -117,8 +117,8 @@ jobs:
       run:
         working-directory: widget
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
