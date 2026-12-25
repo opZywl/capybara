@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SessionStart hook do Capybara para carregar a skill de entrada.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+SKILL_FILE="${REPO_ROOT}/skills/capybara-using-capybara/SKILL.md"
+
+if [[ ! -f "$SKILL_FILE" ]]; then
+  exit 0
+fi
+
+content="$(cat "$SKILL_FILE")"
+
+escape_for_json() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+escaped="$(escape_for_json "$content")"
+session_context="<EXTREMELY_IMPORTANT>\nYou have Capybara skills.\n\nBelow is the full content of your capybara-using-capybara skill. For all other Capybara skills, use the platform skill tool.\n\n${escaped}\n</EXTREMELY_IMPORTANT>"
+context_escaped="$(escape_for_json "$session_context")"
+
+if [[ -n "${CURSOR_PLUGIN_ROOT:-}" ]]; then
+  printf '{\n  "additional_context": "%s"\n}\n' "$context_escaped"
+elif [[ -n "${CLAUDE_PLUGIN_ROOT:-}" && -z "${COPILOT_CLI:-}" ]]; then
+  printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$context_escaped"
+else
+  printf '{\n  "additionalContext": "%s"\n}\n' "$context_escaped"
+fi

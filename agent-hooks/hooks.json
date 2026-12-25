@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CAPYBARA_PLUGIN_ROOT}/agent-hooks/run-hook.cmd\" session-start",
+            "async": false
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CAPYBARA_PLUGIN_ROOT}/agent-hooks/run-hook.cmd\" session-end",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

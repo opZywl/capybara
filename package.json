@@ -1,0 +1,8 @@
+{
+  "name": "capybara",
+  "version": "2.0.0",
+  "type": "module",
+  "main": ".opencode/plugins/capybara.js",
+  "private": true,
+  "license": "MIT"
+}

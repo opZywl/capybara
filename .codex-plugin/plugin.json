@@ -1,0 +1,46 @@
+{
+  "name": "capybara",
+  "version": "2.0.0",
+  "description": "Backup das memorias e biblioteca de skills de desenvolvimento para agentes de codigo.",
+  "author": {
+    "name": "Lucas Lima / opZywl",
+    "url": "https://github.com/opZywl"
+  },
+  "homepage": "https://github.com/opZywl/capybara",
+  "repository": "https://github.com/opZywl/capybara",
+  "license": "MIT",
+  "keywords": [
+    "capybara",
+    "memory-backup",
+    "skills",
+    "planning",
+    "tdd",
+    "debugging",
+    "code-review",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Capybara",
+    "shortDescription": "Memoria, backup e skills de desenvolvimento para agentes",
+    "longDescription": "Use o Capybara para proteger memorias, restaurar contexto entre maquinas e guiar agentes por brainstorming, higiene de gitignore, planejamento, TDD, debugging sistematico, code review e entrega.",
+    "developerName": "opZywl",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Use as skills do Capybara neste projeto.",
+      "Vamos planejar e implementar com o fluxo Capybara."
+    ],
+    "websiteURL": "https://github.com/opZywl/capybara",
+    "privacyPolicyURL": "https://github.com/opZywl/capybara",
+    "termsOfServiceURL": "https://github.com/opZywl/capybara",
+    "brandColor": "#3BA272",
+    "composerIcon": "./assets/capybara.png",
+    "logo": "./assets/capybara.png",
+    "screenshots": []
+  }
+}

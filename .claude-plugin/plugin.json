@@ -1,0 +1,26 @@
+{
+  "name": "capybara",
+  "description": "Plugin capybara para Claude Code/Cursor: skills (brainstorming, gitignore-hygiene, writing-plans, subagent-driven-development, TDD, systematic-debugging, code review, git-worktrees, ...), hooks SessionStart, comandos de barra e backup das memorias. As skills entram sozinhas, no inicio de cada sessao.",
+  "version": "2.0.0",
+  "author": {
+    "name": "Lucas Lima / opZywl",
+    "url": "https://github.com/opZywl"
+  },
+  "homepage": "https://github.com/opZywl/capybara",
+  "repository": "https://github.com/opZywl/capybara",
+  "license": "MIT",
+  "keywords": [
+    "capybara",
+    "skills",
+    "memory",
+    "tdd",
+    "debugging",
+    "brainstorming",
+    "subagent-driven-development",
+    "writing-plans",
+    "code-review",
+    "git-worktrees",
+    "workflow",
+    "pt-br"
+  ]
+}

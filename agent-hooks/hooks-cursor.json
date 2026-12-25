@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "./agent-hooks/run-hook.cmd session-start"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "./agent-hooks/run-hook.cmd session-end"
+      }
+    ]
+  }
+}

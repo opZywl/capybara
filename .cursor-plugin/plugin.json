@@ -1,0 +1,24 @@
+{
+  "name": "capybara",
+  "displayName": "Capybara",
+  "description": "Memoria, backup e skills de desenvolvimento para agentes de codigo.",
+  "version": "2.0.0",
+  "author": {
+    "name": "Lucas Lima / opZywl",
+    "url": "https://github.com/opZywl"
+  },
+  "homepage": "https://github.com/opZywl/capybara",
+  "repository": "https://github.com/opZywl/capybara",
+  "license": "MIT",
+  "keywords": [
+    "capybara",
+    "skills",
+    "tdd",
+    "debugging",
+    "memory"
+  ],
+  "skills": "./skills/",
+  "agents": "./agents/",
+  "commands": "./commands/",
+  "hooks": "./agent-hooks/hooks-cursor.json"
+}
