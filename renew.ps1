@@ -137,9 +137,6 @@ if (-not $antes -or -not $antes.accounts) {
 # sequencia, entao a leitura vem do sequence.json do proprio cswap.
 $foraDaRotacao = @()
 $seqPath = Join-Path $env:USERPROFILE ".claude-swap-backup\sequence.json"
-if ($env:XDG_DATA_HOME -and (Test-Path (Join-Path $env:XDG_DATA_HOME "claude-swap\sequence.json"))) {
-    $seqPath = Join-Path $env:XDG_DATA_HOME "claude-swap\sequence.json"
-}
 if (Test-Path $seqPath) {
     try {
         $seq = Get-Content $seqPath -Raw | ConvertFrom-Json

@@ -19,6 +19,7 @@ TESTS=(
     "test-memoria-sh.sh"
     "test-update.sh"
     "test-instalador.sh"
+    "test-renew.sh"
 )
 
 TOTAL=0

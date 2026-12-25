@@ -83,11 +83,12 @@ diz "${CINZA}[ok] claude -> $(command -v claude)${ZERO}"
 # faria o claude ignorar o login OAuth da conta que a gente quer aquecer.
 unset CLAUDE_CONFIG_DIR ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN 2>/dev/null || true
 
-STATE_DIR="${XDG_DATA_HOME:-}"
-if [[ -n "$STATE_DIR" && -d "$STATE_DIR/claude-swap" ]]; then
-    SEQ="$STATE_DIR/claude-swap/sequence.json"
-else
-    SEQ="$HOME/.claude-swap-backup/sequence.json"
+SEQ="$HOME/.claude-swap-backup/sequence.json"
+if [[ "$(uname -s)" == Linux ]]; then
+    case "${XDG_DATA_HOME:-}" in
+        /*) SEQ="$XDG_DATA_HOME/claude-swap/sequence.json" ;;
+        *) SEQ="$HOME/.local/share/claude-swap/sequence.json" ;;
+    esac
 fi
 
 JSON="$(cswap list --json 2>/dev/null)"
