@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# pre-commit hook - bloqueia commit se detectar segredos em staged content
+#
+# Ativado por setup.ps1/sh via: git config core.hooksPath hooks
+#
+# Padroes verificados:
+#   - SSH private keys (BEGIN OPENSSH/RSA/EC/DSA/ENCRYPTED PRIVATE KEY)
+#   - SSH public key blobs com payload longo (>50 chars base64)
+#   - OpenAI keys (sk-...)
+#   - GitHub tokens (ghp_, gho_, ghs_, ghu_, ghr_)
+#   - Slack tokens (xox[bpars]-...)
+#   - Anthropic keys (sk-ant-...)
+#   - URLs com credenciais inline (postgres://user:pass@..., mongodb://, redis://, etc.)
+#   - AWS keys (AKIA...)
+#   - Chave de API em formato UUID (em token= ou em ConvertTo-SecureString)
+#
+# Se achar, imprime arquivo:linha + padrao detectado e aborta commit.
+# Pra bypass (use por sua conta): git commit --no-verify
+
+set -uo pipefail
+
+STAGED="$(git -c core.quotepath=off diff --cached --name-only --no-renames --diff-filter=ACM)"
+if [[ -z "$STAGED" ]]; then
+    exit 0
+fi
+
+MEMORIA="$(grep -E '^backups/|(^|/)memory/.*\.md$|\.jsonl$' <<< "$STAGED" | head -5)"
+if [[ -n "$MEMORIA" ]]; then
+    echo ""
+    echo "BLOQUEADO: memoria nao entra neste repo, o lugar dela e o capybara-memory"
+    echo "$MEMORIA" | sed 's/^/  /'
+    exit 1
+fi
+
+declare -A PATTERNS=(
+    ["SSH_PRIV_KEY"]='-----BEGIN (RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----'
+    ["SSH_PUB_BLOB"]='ssh-(rsa|ed25519|dss) [A-Za-z0-9+/]{50,}'
+    ["OPENAI_KEY"]='\bsk-(proj-|svcacct-)?[A-Za-z0-9_-]{20,}'
+    ["ANTHROPIC_KEY"]='\bsk-ant-(api|admin|sid)[A-Za-z0-9_-]{20,}'
+    ["GH_TOKEN"]='\bgh[pousr]_[A-Za-z0-9]{20,}'
+    ["SLACK_TOKEN"]='\bxox[bpars]-[A-Za-z0-9-]{10,}'
+    ["AWS_KEY_ID"]='\bAKIA[0-9A-Z]{16}'
+    ["URL_CREDS"]='(postgres|postgresql|mongodb|mysql|redis|amqp|amqps)://[^/[:space:]]+:[^@[:space:]]+@'
+    ["UUID_TOKEN"]='([?&]token=|ConvertTo-SecureString[^|]{0,12})[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+)
+
+FILTRO=(
+    -e '-----BEGIN (RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----'
+    -e 'ssh-(rsa|ed25519|dss) [A-Za-z0-9+/]{50,}'
+    -e 'sk-(proj-|svcacct-)?[A-Za-z0-9_-]{20,}'
+    -e 'sk-ant-(api|admin|sid)[A-Za-z0-9_-]{20,}'
+    -e 'gh[pousr]_[A-Za-z0-9]{20,}'
+    -e 'xox[bpars]-[A-Za-z0-9-]{10,}'
+    -e 'AKIA[0-9A-Z]{16}'
+    -e '(postgres|postgresql|mongodb|mysql|redis|amqp|amqps)://[^/[:space:]]+:[^@[:space:]]+@'
+    -e '([?&]token=|ConvertTo-SecureString[^|]*)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+)
+
+VIOLATIONS=0
+ALVOS=()
+LOTE=()
+TAM_LOTE=0
+declare -A SUSPEITO=()
+
+filtrar_lote() {
+    (( ${#LOTE[@]} )) || return 0
+    local reg modo eol caminho saida ec f
+    local -A texto=()
+    local candidatos=()
+    while IFS= read -r reg; do
+        [[ -z "$reg" ]] && continue
+        modo="${reg%% *}"
+        eol="${reg#*$'\t'}"
+        eol="${eol%% *}"
+        caminho="${reg#*$'\t'*$'\t'}"
+        if [[ "$modo" == 100* && "$eol" != "i/-text" ]]; then
+            texto["k$caminho"]=1
+        fi
+    done <<< "$(LC_ALL=C git -c core.quotepath=off --literal-pathspecs ls-files -s --eol -- "${LOTE[@]}" 2>/dev/null)"
+    for f in "${LOTE[@]}"; do
+        if [[ -n "${texto["k$f"]:-}" ]]; then
+            candidatos+=("$f")
+        else
+            SUSPEITO["k$f"]=1
+        fi
+    done
+    if (( ${#candidatos[@]} )); then
+        saida="$(LC_ALL=C git -c core.quotepath=off --literal-pathspecs grep --cached --no-color -l -E "${FILTRO[@]}" -- "${candidatos[@]}" 2>/dev/null)"
+        ec=$?
+        if (( ec > 1 )); then
+            for f in "${candidatos[@]}"; do SUSPEITO["k$f"]=1; done
+        else
+            while IFS= read -r f; do
+                [[ -n "$f" ]] && SUSPEITO["k$f"]=1
+            done <<< "$saida"
+        fi
+    fi
+    LOTE=()
+    TAM_LOTE=0
+}
+
+while IFS= read -r file; do
+    [[ -z "$file" ]] && continue
+    [[ ! -f "$file" ]] && continue
+
+    # Allowlist de docs que descrevem os proprios patterns
+    # (exemplo de saida do hook, lista de padroes detectados, etc.)
+    case "$file" in
+        SETUP.md|CLAUDE.md|README.md|hooks/README.md|hooks/pre-commit)
+            continue
+            ;;
+        claude-swap/*)
+            continue
+            ;;
+    esac
+
+    ALVOS+=("$file")
+    LOTE+=("$file")
+    TAM_LOTE=$((TAM_LOTE + ${#file} + 3))
+    (( TAM_LOTE > 20000 )) && filtrar_lote
+done <<< "$STAGED"
+filtrar_lote
+
+for file in "${ALVOS[@]}"; do
+    [[ -z "${SUSPEITO["k$file"]:-}" ]] && continue
+
+    content="$(git show ":$file" 2>/dev/null)"
+    [[ -z "$content" ]] && continue
+
+    for name in "${!PATTERNS[@]}"; do
+        pattern="${PATTERNS[$name]}"
+        match="$(printf '%s\n' "$content" | grep -nE -- "$pattern" | head -3 || true)"
+        if [[ -n "$match" ]]; then
+            echo ""
+            echo "BLOQUEADO: ${name} detectado em ${file}"
+            echo "$match" | sed 's/^/  /'
+            VIOLATIONS=$((VIOLATIONS + 1))
+        fi
+    done
+done
+
+if [[ "$VIOLATIONS" -gt 0 ]]; then
+    echo ""
+    echo "==============================================================="
+    echo "pre-commit: $VIOLATIONS violacao(oes) de secrets - commit ABORTADO."
+    echo "Pra bypass (use por conta propria): git commit --no-verify"
+    echo "==============================================================="
+    exit 1
+fi
+
+exit 0

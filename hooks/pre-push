@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# pre-push hook - recusa push que leve memoria (backups/, memory/*.md, *.jsonl) pra este repo
+# Pega o que o pre-commit nao ve: commit que chegou por rebase ou feito antes de separar os repos
+
+set -uo pipefail
+
+REMOTO="${1:-origin}"
+MEMORIA=""
+
+while read -r _ sha _; do
+    [[ -z "$sha" || "$sha" =~ ^0+$ ]] && continue
+    novos="$(git -c core.quotepath=off log -m --no-renames --diff-filter=ACM --name-only --format= "$sha" --not --remotes="$REMOTO" -- | grep -E '^backups/|(^|/)memory/.*\.md$|\.jsonl$' | sort -u)"
+    [[ -n "$novos" ]] && MEMORIA+="${novos}"$'\n'
+done
+
+if [[ -n "$MEMORIA" ]]; then
+    echo ""
+    echo "BLOQUEADO: este push levaria memoria pro repo errado, o lugar dela e o capybara-memory"
+    head -5 <<< "$MEMORIA" | sed 's/^/  /'
+    exit 1
+fi
+
+exit 0
