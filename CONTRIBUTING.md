@@ -35,17 +35,18 @@ The third line turns on the check that blocks keys and memories before each comm
    | The widget (`widget/`) | `npm test`, inside `widget` |
    | A script in the main folder, a hook or a skill | `.\tests\run-all.cmd` and `bash tests/run-all.sh` |
    | The account manager (`claude-swap/`) | `uv run pytest`, inside `claude-swap` |
+   | The website (`site/`) | `node site/testa.mjs` |
 
    The tests use made-up accounts, folders and repositories. They do not touch your logins or your memories.
 
-3. If the change shows up on the widget's screen, open it and look, in the full and in the compact window.
+3. If the change shows up on the widget's screen, open it and look, in the full and in the compact window. For the website, run `node site/monta.mjs` and `python -m http.server 4173 --directory build/site`, and open <http://localhost:4173>.
 4. Write commits in the format `type: (scope) description`, for example `fix: (widget) keep the window on the same monitor`.
 5. Open the pull request and fill in the template. CI must pass before the merge.
 
 ## Project conventions
 
 - Widget and script text in Brazilian Portuguese. In `.ps1` files, text in quotes uses only unaccented letters: Windows PowerShell reads the file in another encoding.
-- README and these documents in both languages, English and Brazilian Portuguese.
+- README, website and these documents in both languages, English and Brazilian Portuguese.
 - No comments in new code.
 - A new dependency needs a good reason: discuss it in an issue first.
 - Nothing personal: no real emails, tokens, client names or user folders. In examples and pictures, use made-up accounts.

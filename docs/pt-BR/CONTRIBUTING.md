@@ -35,17 +35,18 @@ A terceira linha liga a conferência que barra chaves e memórias antes de cada 
    | O widget (`widget/`) | `npm test`, dentro de `widget` |
    | Um script da pasta principal, um hook ou uma skill | `.\tests\run-all.cmd` e `bash tests/run-all.sh` |
    | O gerenciador de contas (`claude-swap/`) | `uv run pytest`, dentro de `claude-swap` |
+   | O site (`site/`) | `node site/testa.mjs` |
 
    Os testes usam contas, pastas e repositórios inventados. Não mexem nos seus logins nem nas suas memórias.
 
-3. Se a mudança aparece na tela do widget, abra e olhe, na janela inteira e na compacta.
+3. Se a mudança aparece na tela do widget, abra e olhe, na janela inteira e na compacta. No site, rode `node site/monta.mjs` e `python -m http.server 4173 --directory build/site`, e abra <http://localhost:4173>.
 4. Faça commits no formato `tipo: (escopo) descrição`, por exemplo `fix: (widget) mantem a janela no mesmo monitor`.
 5. Abra o pull request preenchendo o modelo. O CI precisa passar antes do merge.
 
 ## Convenções do projeto
 
 - Textos do widget e dos scripts em português do Brasil. Nos arquivos `.ps1`, texto entre aspas vai sem acento: o PowerShell do Windows lê o arquivo em outra codificação.
-- README e estes documentos nos dois idiomas, inglês e português do Brasil.
+- README, site e estes documentos nos dois idiomas, inglês e português do Brasil.
 - Sem comentários em código novo.
 - Uma dependência nova precisa de um bom motivo: converse em uma issue antes.
 - Nada pessoal: nem e-mail real, nem token, nem nome de cliente, nem pasta de usuário. Em exemplo e em imagem, use contas inventadas.

@@ -358,6 +358,8 @@ Falha o CI se algo critico quebrar (memoria no repo, manifest invalido, secret d
 
 `.github/workflows/widget.yml` roda os testes do widget quando `widget/` muda.
 
+`.github/workflows/pages.yml` monta e testa o site quando `site/`, `docs/assets/` ou um dos READMEs muda, e publica no GitHub Pages so a partir da `main`. Pra ver o site na sua maquina, rode `node site/monta.mjs` e `python -m http.server 4173 --directory build/site`, e abra <http://localhost:4173>.
+
 ## Troubleshooting
 
 - **`sync` diz "memorias desligadas neste PC"**: eh a configuracao deste PC, nao um erro. `memoria.cmd ligar` volta a enviar.
