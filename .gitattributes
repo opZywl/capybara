@@ -1,0 +1,22 @@
+# Keep cross-platform scripts stable.
+*.sh text eol=lf
+agent-hooks/session-start text eol=lf
+agent-hooks/run-hook.cmd text eol=lf
+hooks/pre-commit text eol=lf
+hooks/pre-push text eol=lf
+
+# Common text formats.
+*.cmd text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.ts text eol=lf
+
+# Binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.svg text eol=lf
