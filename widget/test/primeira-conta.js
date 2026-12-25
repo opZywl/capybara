@@ -37,6 +37,13 @@ cp.spawn = (_bin, args) => {
   feitos.push(comando)
   if (args[0] === 'auto') return Object.assign(filho, { pid: process.pid, exitCode: null, signalCode: null })
   const achou = fs.existsSync(programa)
+  if (args[0] === 'switch') {
+    setImmediate(() => {
+      filho.stdout.emit('data', JSON.stringify({ schemaVersion: 1, error: { type: 'ConfigError', message: 'motivo do cswap' } }))
+      filho.emit('close', 1)
+    })
+    return filho
+  }
   setImmediate(() => {
     if (!achou) return filho.emit('error', Object.assign(new Error('spawn cswap ENOENT'), { code: 'ENOENT' }))
     if (comando === '--version') filho.stdout.emit('data', 'cswap 0.25.0')
@@ -147,6 +154,9 @@ const auto = () => feitos.filter((f) => f.startsWith('auto'))
   const exportou = await reg.acao('export', { completo: true })
   check('exportar sem conta e recusado antes de perguntar onde salvar', exportou.ok === false && /conta/.test(exportou.message) && reg.dialogos === 0, exportou.message)
 
+  const girou = await reg.acao('switch-rotate')
+  check('rotacionar sem conta diz o que falta', girou.ok === false && girou.message === 'adicione uma conta antes', girou.message)
+
   guarda({})
   const resto = (await reg.acao('state')).state
   check('sequence.json sem conta (sobra de um add que falhou) conta como vazio', resto.present === true && resto.accounts.accounts.length === 0)
@@ -169,6 +179,8 @@ const auto = () => feitos.filter((f) => f.startsWith('auto'))
   await espera(120)
   check('sem ninguem logado no Claude Code, ela ainda nao conta como em uso', uma.accounts.activeNumber === null && !ultimo('real-usage'), JSON.stringify(ultimo('real-usage')))
   fs.writeFileSync(path.join(casa, 'perfil', '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'contato@lucas-lima.dev' } }))
+  const recusou = await reg.acao('switch-rotate')
+  check('recusa do cswap em JSON vira a frase dela na tela', recusou.ok === false && recusou.message === 'motivo do cswap', recusou.message)
   zera()
   check('e a troca automatica pode ligar', (await main.garanteAutoSwitch()) === true && auto().length === 1, feitos.join(' | '))
   await espera(120)

@@ -563,9 +563,16 @@ function run(args, opts) {
   return queue
 }
 
+function motivoEmJson(texto) {
+  try {
+    return JSON.parse(texto).error.message
+  } catch {
+    return ''
+  }
+}
 async function runJson(args) {
   const r = await run(args)
-  if (!r.ok) return { ok: false, data: null, error: (r.stderr || r.stdout || '').trim() }
+  if (!r.ok) return { ok: false, data: null, error: motivoEmJson(r.stdout) || (r.stderr || r.stdout || '').trim() }
   try {
     return { ok: true, data: JSON.parse(r.stdout), error: null }
   } catch {

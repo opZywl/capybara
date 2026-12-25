@@ -444,6 +444,22 @@ function recadoDoImport(r) {
   const agora = semContaEmUso() || (chegouLogin ? `clique em ${nomeDa(activeNumber)} para usar o login importado` : '')
   return { ok: true, message: `${partes.join(', ')}${agora ? `. ${agora[0].toUpperCase()}${agora.slice(1)}` : ''}` }
 }
+const SEM_TROCA = {
+  'only-one-account': 'só há uma conta guardada; adicione outra para poder trocar',
+  'usage-unavailable': 'falta a leitura de uso de alguma conta, então não dá para comparar. Use "Rotacionar para a próxima"',
+  'candidates-exhausted': 'todas as outras contas estão no limite; a conta não mudou',
+  'no-valid-target': 'nenhuma outra conta está na rotação e com login; a conta não mudou',
+}
+async function rotaciona(...args) {
+  if (!swap.temContas()) return fail('adicione uma conta antes')
+  const { ok, data, error } = await swap.runJson(['switch', ...args, '--json'])
+  if (!ok || !data) return fail(error || 'o cswap não respondeu')
+  const conta = data.to && comNome(data.to.number)
+  if (data.switched) return { ok: true, message: `agora na conta ${conta}` }
+  if (data.reason === 'already-best') return { ok: true, message: `conta ${conta} já é a que tem mais folga` }
+  if (data.reason === 'already-active' && !args.length) return rotaciona('--strategy', 'next-available')
+  return fail(semContaEmUso() || SEM_TROCA[data.reason] || data.message)
+}
 const SO_COM_CONTA_EM_USO = new Set(['auto-once', 'auto-dry', 'renew-all', 'renew-force', 'renew-dry', 'renew-sync'])
 
 const AUTO_RECENTE_MS = 5000
@@ -585,14 +601,11 @@ async function swapAction(action, payload = {}) {
       return done(`conta ${comNome(id)} ativada`, r)
     }
     case 'switch-best':
-      return done('trocado para a conta com mais folga', await swap.run(['switch', '--strategy', 'best']))
+      return rotaciona('--strategy', 'best')
     case 'switch-rotate':
-      return done('rotacionado para a proxima conta', await swap.run(['switch']))
+      return rotaciona()
     case 'switch-next':
-      return done(
-        'rotacionado pulando as estouradas',
-        await swap.run(['switch', '--strategy', 'next-available']),
-      )
+      return rotaciona('--strategy', 'next-available')
     case 'slots-swap': {
       const outro = String(payload.outro || '')
       if (!IDENT.test(id) || !IDENT.test(outro)) return fail('conta invalida')

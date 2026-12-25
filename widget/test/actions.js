@@ -22,6 +22,7 @@ const CONTAS = [
 let lidasFake = { activeNumber: 1, foraDaLista: false, accounts: CONTAS, nextPollMs: null, staleCache: false }
 let loginFake = 'outra'
 let respostas = []
+let respostasJson = []
 let statusFake = null
 const swapFake = {
   instalado: () => true,
@@ -60,7 +61,7 @@ const swapFake = {
   },
   runJson: async (args) => {
     chamadas.push({ args, opts: null })
-    return { ok: true, data: statusFake, error: null }
+    return { ok: true, data: statusFake, error: null, ...respostasJson.shift() }
   },
 }
 
@@ -173,9 +174,45 @@ async function recusa(nome, acao, payload) {
   check('com um login fora da lista, manda adicionar ele', !visita.r.ok && !visita.args.length && /adicione/.test(visita.r.message), visita.r.message)
   lidasFake = { ...lidasFake, activeNumber: 1, foraDaLista: false }
 
-  await esperado('conta com mais folga', 'switch-best', {}, ['switch', '--strategy', 'best'])
-  await esperado('rotacionar', 'switch-rotate', {}, ['switch'])
-  await esperado('proxima disponivel', 'switch-next', {}, ['switch', '--strategy', 'next-available'])
+  const FOI = { switched: true, reason: 'switched', to: { number: 2, email: 'contato@lucas-lima.dev' } }
+  const ficou = (reason) => ({ switched: false, reason, to: { number: 1, email: 'zywl@lucas-lima.dev' }, message: `motivo ${reason} do cswap` })
+  const rodizio = async (acao, ...dados) => {
+    respostasJson = dados.map((data) => ({ data }))
+    const v = await argv(acao, {})
+    respostasJson = []
+    return v
+  }
+  for (const [nome, acao, args] of [
+    ['conta com mais folga', 'switch-best', ['switch', '--strategy', 'best', '--json']],
+    ['rotacionar', 'switch-rotate', ['switch', '--json']],
+    ['proxima disponivel', 'switch-next', ['switch', '--strategy', 'next-available', '--json']],
+  ]) {
+    const v = await rodizio(acao, FOI)
+    check(`${nome} -> ${args.join(' ')}`, igual(v.args, [args]), JSON.stringify(v.args))
+    check(`${nome}: diz em que conta ficou`, v.r.ok && v.r.message === 'agora na conta 2 (contato)', v.r.message)
+  }
+  for (const [acao, reason, ok, texto] of [
+    ['switch-best', 'already-best', true, /^conta 1 \(zywl\) já é a que tem mais folga$/],
+    ['switch-best', 'usage-unavailable', false, /não dá para comparar.*Rotacionar para a próxima/],
+    ['switch-best', 'candidates-exhausted', false, /estão no limite; a conta não mudou/],
+    ['switch-next', 'candidates-exhausted', false, /estão no limite; a conta não mudou/],
+    ['switch-rotate', 'only-one-account', false, /só há uma conta guardada/],
+    ['switch-rotate', 'no-valid-target', false, /nenhuma outra conta/],
+    ['switch-next', 'motivo-novo', false, /^motivo motivo-novo do cswap$/],
+  ]) {
+    const v = await rodizio(acao, ficou(reason))
+    check(`${acao} que nao trocou (${reason}) nao diz que trocou`, v.r.ok === ok && texto.test(v.r.message) && v.args.length === 1, `${v.r.ok} ${v.r.message}`)
+  }
+  const preso = await rodizio('switch-rotate', ficou('already-active'), FOI)
+  check(
+    'rotacionar com a anotacao do cswap atrasada: anda a partir da conta em uso, em vez de ficar parado',
+    igual(preso.args, [['switch', '--json'], ['switch', '--strategy', 'next-available', '--json']]) && preso.r.message === 'agora na conta 2 (contato)',
+    JSON.stringify(preso.args),
+  )
+  lidasFake = { ...lidasFake, activeNumber: null, foraDaLista: true }
+  const deFora = await rodizio('switch-rotate', ficou('unmanaged-account'))
+  check('rotacionar com um login fora da lista manda adicionar ele antes', !deFora.r.ok && /adicione ela antes/.test(deFora.r.message), deFora.r.message)
+  lidasFake = { ...lidasFake, activeNumber: 1, foraDaLista: false }
   await esperado('trocar slots', 'slots-swap', { id: 1, outro: 2 }, ['swap', '1', '2'])
   await esperado('mover de slot', 'move', { id: 2, slot: 5 }, ['move', '2', '5'])
   await esperado('tirar da rotacao', 'disable', { id: 2 }, ['disable', '2'])

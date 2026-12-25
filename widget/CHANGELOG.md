@@ -6,6 +6,13 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: os botões de trocar dizem o que aconteceu
+
+- **Ir para a conta com mais folga**, **Rotacionar para a próxima** e **Próxima
+  disponível** diziam que tinham trocado mesmo quando a conta era a mesma. Agora
+  mostram em qual conta ficou, ou por que não trocou.
+- Depois de um `/login` em outra conta guardada, rotacionar não saía do lugar.
+
 ### Corrigido: importar contas
 
 - A tela dizia "contas importadas" mesmo quando nenhuma tinha entrado. Agora ela
