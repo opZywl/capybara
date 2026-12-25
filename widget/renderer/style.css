@@ -2833,6 +2833,31 @@ body.sw-busy #swap {
   line-height: 1.4;
   color: var(--muted);
 }
+#sw-vazio {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+#sw-vazio[hidden] {
+  display: none;
+}
+#sw-vazio b {
+  font-size: 11px;
+  color: var(--text);
+}
+#sw-vazio span {
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+#sw-primeira {
+  margin-top: 4px;
+}
+body.sem-contas .com-contas,
+body.sem-contas:not(.auto-on) .com-auto {
+  display: none;
+}
 #sw-religar {
   align-self: flex-start;
   border: 0.5px solid var(--hair);

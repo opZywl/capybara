@@ -274,7 +274,7 @@
         <!-- session + weekly (real usage; needs login) -->
         <div id="limits">
           <div id="limits-vazio">
-            <b>Sem conta configurada</b>
+            <b id="limits-vazio-tit">Sem conta configurada</b>
             <span id="limits-vazio-txt">Os tokens acima vêm dos seus logs. Para ver quanto do limite já foi, configure o gerenciador de contas.</span>
             <button id="limits-ajuda">Como configurar</button>
           </div>
@@ -455,23 +455,28 @@
           <span id="sw-title">contas</span>
         </div>
         <div id="sw-missing" class="set-hint" hidden>
-          Gerenciador de contas n&#227;o encontrado nesta m&#225;quina.
+          Gerenciador de contas n&#227;o encontrado nesta m&#225;quina. Ele precisa do Python 3.12 ou mais novo: instale o Python e rode o capybara.cmd de novo.
         </div>
 
         <div id="sw-body">
           <div class="sw-view on" data-view="menu">
-            <div class="sw-state"><span id="sw-auto-dot"></span><span id="sw-auto-text">verificando&#8230;</span></div>
-            <button id="sw-auto-btn" class="acc-btn">Ativar auto-switch</button>
+            <div id="sw-vazio" hidden>
+              <b>Nenhuma conta ainda</b>
+              <span>Entre com a sua conta no Claude Code e adicione aqui. Tem um arquivo exportado de outro PC? Importe em "backup".</span>
+              <button id="sw-primeira" class="acc-btn">Adicionar conta</button>
+            </div>
+            <div class="sw-state com-auto"><span id="sw-auto-dot"></span><span id="sw-auto-text">verificando&#8230;</span></div>
+            <button id="sw-auto-btn" class="acc-btn com-auto">Ativar auto-switch</button>
             <div id="sw-fora" hidden>
               <span>A troca autom&#225;tica foi ligada fora daqui, ent&#227;o o que ela faz a cada ciclo n&#227;o aparece em "atividade".</span>
               <button id="sw-religar">Religar por aqui</button>
             </div>
-            <button class="sw-item" data-go="contas"><span>contas</span><span id="sw-n-contas" class="sw-item-x"></span></button>
-            <button class="sw-item" data-go="aquecer"><span>aquecer contas</span><span id="sw-n-aquecer" class="sw-item-x"></span></button>
+            <button class="sw-item com-contas" data-go="contas"><span>contas</span><span id="sw-n-contas" class="sw-item-x"></span></button>
+            <button class="sw-item com-contas" data-go="aquecer"><span>aquecer contas</span><span id="sw-n-aquecer" class="sw-item-x"></span></button>
             <button class="sw-item" data-go="auto"><span>auto-switch</span><span id="sw-auto-x" class="sw-item-x"></span></button>
             <button class="sw-item" data-go="avancado"><span>avan&#231;ado</span><span class="sw-item-x">&#8250;</span></button>
-            <button class="sw-item" data-go="add"><span>adicionar conta</span><span class="sw-item-x">&#8250;</span></button>
-            <button class="sw-item" data-go="pastas"><span>pastas fixas</span><span id="sw-n-pastas" class="sw-item-x"></span></button>
+            <button class="sw-item com-contas" data-go="add"><span>adicionar conta</span><span class="sw-item-x">&#8250;</span></button>
+            <button class="sw-item com-contas" data-go="pastas"><span>pastas fixas</span><span id="sw-n-pastas" class="sw-item-x"></span></button>
             <button class="sw-item" data-go="backup"><span>backup</span><span class="sw-item-x">&#8250;</span></button>
             <button class="sw-item" data-go="padroes"><span>valores padr&#227;o</span><span class="sw-item-x">&#8250;</span></button>
             <button class="sw-item" data-go="diagnostico"><span>diagn&#243;stico</span><span id="sw-versao" class="sw-item-x">&#8250;</span></button>
@@ -500,12 +505,14 @@
             <div class="set-hint set-hint-left">Conta com a semana quase no fim fica guardada e s&#243; entra quando a ativa chegar no limite.</div>
             <div class="set-hint set-hint-left">Vale pro bot&#227;o daqui e pra troca autom&#225;tica no terminal.</div>
             <div class="set-actions"><button id="sw-cfg-save">Salvar</button></div>
-            <div class="sw-sec">agir agora</div>
-            <div class="set-actions">
-              <button id="sw-once">Checar agora</button>
-              <button id="sw-dry">Simular</button>
+            <div class="com-contas">
+              <div class="sw-sec">agir agora</div>
+              <div class="set-actions">
+                <button id="sw-once">Checar agora</button>
+                <button id="sw-dry">Simular</button>
+              </div>
+              <div class="set-hint set-hint-left">"Checar agora" roda um ciclo do auto e troca se precisar. "Simular" avalia sem trocar nada.</div>
             </div>
-            <div class="set-hint set-hint-left">"Checar agora" roda um ciclo do auto e troca se precisar. "Simular" avalia sem trocar nada.</div>
           </div>
 
           <div class="sw-view" data-view="avancado">
@@ -573,19 +580,23 @@
 
           <div class="sw-view" data-view="contas">
             <div id="sw-accounts"></div>
-            <button id="sw-switch-best" class="sw-wide">Ir para a conta com mais folga</button>
-            <button id="sw-switch-rotate" class="sw-wide">Rotacionar para a pr&#243;xima</button>
-            <button id="sw-switch-next" class="sw-wide">Pr&#243;xima dispon&#237;vel (pula as estouradas)</button>
-            <div class="set-hint set-hint-left">Clique numa conta para us&#225;-la agora. Bot&#227;o direito abre apelido, rota&#231;&#227;o, slot, pasta fixa e remo&#231;&#227;o.</div>
+            <div class="com-contas">
+              <button id="sw-switch-best" class="sw-wide">Ir para a conta com mais folga</button>
+              <button id="sw-switch-rotate" class="sw-wide">Rotacionar para a pr&#243;xima</button>
+              <button id="sw-switch-next" class="sw-wide">Pr&#243;xima dispon&#237;vel (pula as estouradas)</button>
+              <div class="set-hint set-hint-left">Clique numa conta para us&#225;-la agora. Bot&#227;o direito abre apelido, rota&#231;&#227;o, slot, pasta fixa e remo&#231;&#227;o.</div>
+            </div>
           </div>
 
           <div class="sw-view" data-view="aquecer">
             <div class="set-hint set-hint-left">Uma chamada m&#237;nima na conta <b>ativa</b>, s&#243; pra iniciar a janela de 5h &#8212; ela s&#243; come&#231;a a contar na primeira intera&#231;&#227;o.</div>
             <div id="sw-aq-lista"></div>
-            <button id="sw-aq-run" class="sw-wide sw-primario">Aquecer a conta ativa</button>
-            <button id="sw-aq-force" class="sw-wide">For&#231;ar (mesmo j&#225; estando no ar)</button>
-            <button id="sw-aq-dry" class="sw-wide">Simular (n&#227;o gasta nada)</button>
-            <button id="sw-aq-sync" class="sw-wide">Sincronizar cofre da conta ativa</button>
+            <div class="com-contas">
+              <button id="sw-aq-run" class="sw-wide sw-primario">Aquecer a conta ativa</button>
+              <button id="sw-aq-force" class="sw-wide">For&#231;ar (mesmo j&#225; estando no ar)</button>
+              <button id="sw-aq-dry" class="sw-wide">Simular (n&#227;o gasta nada)</button>
+              <button id="sw-aq-sync" class="sw-wide">Sincronizar cofre da conta ativa</button>
+            </div>
             <div class="set-hint set-hint-left">As outras contas n&#227;o s&#227;o aquecidas de prop&#243;sito: fazer isso exigiria rodar o Claude num perfil isolado, e o login guardado delas morreria na pr&#243;xima troca.</div>
             <div class="sw-sec">quando abrir</div>
             <label class="set-check"><input id="sw-aq-boot" type="checkbox" /> Aquecer sozinho ao abrir o widget</label>
@@ -620,7 +631,7 @@
           <div class="sw-view" data-view="backup">
             <div class="set-hint set-hint-left">Leva suas contas pra outro PC sem logar de novo. O login viaja junto no arquivo.</div>
 
-            <div class="sw-bloco">
+            <div class="sw-bloco com-contas">
               <span class="sw-bloco-t">Levar daqui</span>
               <button id="sw-export-all" class="sw-primario">Exportar todas as contas</button>
               <label class="set-field">Exportar só uma

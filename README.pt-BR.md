@@ -79,15 +79,9 @@ Todo comando deste guia que começa com `.\` roda dentro dessa pasta `capybara`.
 | `.\capybara.cmd --help` | Lista as opções |
 
 ## Primeiros passos
-O widget já abre mostrando os tokens que você gastou, lidos dos registros do Claude Code. As porcentagens aparecem quando ele conhece uma conta. A primeira entra pelo terminal; as outras, pelo próprio widget.
+O widget já abre mostrando os tokens que você gastou, lidos dos registros do Claude Code. As porcentagens aparecem quando ele conhece uma conta.
 
-1. **Guarde a conta que você já usa.** Com o Claude Code logado nela, rode no PowerShell:
-
-   ```powershell
-   python -m claude_swap add --alias zywl
-   ```
-
-   `zywl` é o apelido que aparece na lista. Escreva o seu, sem espaço nem acento. A resposta vem em inglês: `Added Account 1` quer dizer que deu certo. Se ela falar de uma versão nova, ignore. Em cerca de um minuto, as porcentagens aparecem.
+1. **Guarde a conta que você já usa.** Com o Claude Code logado nela, clique em **Adicionar conta**, na tela inicial do widget. Escreva um apelido, sem espaço nem acento: é o nome que aparece na lista. Depois clique em **Adicionar a conta logada agora**, com o **slot** vazio. Em cerca de um minuto, as porcentagens aparecem.
 
 2. **Tem outra conta?** No Claude Code, use `/login` e entre com ela. No widget, clique em **⇄**, em **adicionar conta** e em **Adicionar a conta logada agora**, com o **slot** vazio. Repita para cada uma. Não use `/logout` no meio: ele pode cancelar o login que você acabou de guardar.
 
@@ -601,8 +595,9 @@ Use só contas suas e veja o que os termos da Anthropic dizem para o seu plano.
 - **O PowerShell não reconhece `capybara.cmd`:** entre na pasta do capybara e escreva `.\` na frente.
 - **A janela abre e fecha:** rode `.\capybara.cmd` pelo PowerShell, em vez de dar dois cliques nele. Assim a mensagem fica na tela.
 - **O `npm install` falha:** confira a versão com `node --version`. Precisa ser 22.12 ou mais nova.
-- **Aparece "Sem conta configurada" ou "Gerenciador de contas não encontrado nesta máquina":** ainda falta guardar a primeira conta, pelo terminal. É o passo 1 dos [primeiros passos](#primeiros-passos). Se a conta já está na lista, falta só a primeira leitura: o [selo](#contas) ao lado do nome diz o que houve.
-- **O terminal diz "No module named claude_swap", ou o `capybara.cmd` diz que a instalação do cswap falhou:** o Python foi instalado depois do capybara, ou é mais antigo que o 3.12. Confira com `python --version` e, se precisar, rode `winget install Python.Python.3.13`. Depois feche o widget pelo **Sair** da bandeja e rode `.\capybara.cmd` em um terminal novo.
+- **Aparece "Sem conta configurada":** ainda falta guardar a primeira conta. É o passo 1 dos [primeiros passos](#primeiros-passos).
+- **Fica em "Esperando a primeira leitura":** o [selo](#contas) ao lado do nome da conta diz o que houve.
+- **O widget diz "Gerenciador de contas não encontrado nesta máquina", o terminal diz "No module named claude_swap" ou o `capybara.cmd` diz que a instalação do cswap falhou:** falta o Python, ele foi instalado depois do capybara ou é mais antigo que o 3.12. Confira com `python --version` e, se precisar, rode `winget install Python.Python.3.13`. Depois feche o widget pelo **Sair** da bandeja e rode `.\capybara.cmd` em um terminal novo.
 - **As contas aparecem "sem leitura" e clicar não troca:** o Python da Microsoft Store guarda o gerenciador em uma pasta que o widget não olha. Rode `winget install Python.Python.3.13`, abra outro terminal, feche o widget pelo **Sair** e rode `.\capybara.cmd`.
 - **A porcentagem está diferente da do Claude:** é a leitura anterior. Ela se atualiza em alguns minutos.
 - **A conta aparece como token morto:** entre com ela no Claude Code (`/login`) e clique em **Adicionar a conta logada agora**. O apelido e o lugar na lista continuam.

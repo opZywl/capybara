@@ -19,7 +19,7 @@ let retornoStop = 1
 let limpezasLog = 0
 const subidas = []
 const swapFake = semRuido({
-  isPresent: () => true,
+  temContas: () => true,
   readAccounts: () => null,
   readLog: () => ({ carimbo: '', linhas: [] }),
   detectAuto: () => new Promise((r) => setTimeout(() => r({ ...estadoAuto }), demoraMs)),

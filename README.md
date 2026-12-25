@@ -81,17 +81,11 @@ Every command in this guide that starts with `.\` runs inside that `capybara` fo
 | `.\capybara.cmd --help` | Lists the options |
 
 ## First steps
-The widget opens already showing the tokens you have spent, read from Claude Code's own logs. The percentages appear once it knows an account. The first one goes in through the terminal; the others, through the widget itself.
+The widget opens already showing the tokens you have spent, read from Claude Code's own logs. The percentages appear once it knows an account.
 
-1. **Save the account you already use.** With Claude Code logged in to it, run in PowerShell:
+1. **Save the account you already use.** With Claude Code logged in to it, click **Adicionar conta** (add account) on the widget's home screen. Write a nickname, with no spaces or accents: it is the name shown in the list. Then click **Adicionar a conta logada agora** (add the account that is logged in now), leaving **slot** empty. The percentages appear in about a minute.
 
-   ```powershell
-   python -m claude_swap add --alias zywl
-   ```
-
-   `zywl` is the nickname shown in the list. Write your own, with no spaces or accents. `Added Account 1` means it worked. If it mentions a newer version, ignore it. The percentages appear in about a minute.
-
-2. **Got another account?** In Claude Code, use `/login` and sign in to it. In the widget, click **⇄**, then **adicionar conta** (add account) and **Adicionar a conta logada agora** (add the account that is logged in now), leaving **slot** empty. Repeat for each one. Do not use `/logout` in between: it may cancel the login you have just saved.
+2. **Got another account?** In Claude Code, use `/login` and sign in to it. In the widget, click **⇄**, then **adicionar conta** and **Adicionar a conta logada agora**, leaving **slot** empty. Repeat for each one. Do not use `/logout` in between: it may cancel the login you have just saved.
 
    The new account did not show up in the list? The browser probably signed in to the previous one again. Repeat `/login`, press `c` to copy the link and open it in a private window.
 
@@ -603,8 +597,9 @@ Use only accounts that are yours, and check what Anthropic's terms say about you
 - **PowerShell does not recognize `capybara.cmd`:** go into the capybara folder and write `.\` in front.
 - **The window opens and closes:** run `.\capybara.cmd` from PowerShell instead of double-clicking it. That way the message stays on screen.
 - **`npm install` fails:** check the version with `node --version`. It must be 22.12 or newer.
-- **It says "Sem conta configurada" (no account set up) or "Gerenciador de contas não encontrado nesta máquina" (account manager not found on this machine):** the first account still has to be saved, from the terminal. It is step 1 of the [first steps](#first-steps). If the account is already in the list, only its first reading is missing: the [badge](#accounts) next to the name says what happened.
-- **The terminal says "No module named claude_swap", or `capybara.cmd` says that installing cswap failed:** Python was installed after capybara, or it is older than 3.12. Check with `python --version` and, if you need to, run `winget install Python.Python.3.13`. Then close the widget with **Sair** (quit) in the tray and run `.\capybara.cmd` in a new terminal.
+- **It says "Sem conta configurada" (no account set up):** the first account still has to be saved. It is step 1 of the [first steps](#first-steps).
+- **It stays on "Esperando a primeira leitura" (waiting for the first reading):** the [badge](#accounts) next to the account's name says what happened.
+- **The widget says "Gerenciador de contas não encontrado nesta máquina" (account manager not found on this machine), the terminal says "No module named claude_swap" or `capybara.cmd` says that installing cswap failed:** Python is missing, was installed after capybara or is older than 3.12. Check with `python --version` and, if you need to, run `winget install Python.Python.3.13`. Then close the widget with **Sair** (quit) in the tray and run `.\capybara.cmd` in a new terminal.
 - **The accounts show "sem leitura" (no reading) and clicking does not switch:** the Python from the Microsoft Store keeps the manager in a folder the widget does not look at. Run `winget install Python.Python.3.13`, open another terminal, close the widget with **Sair** and run `.\capybara.cmd`.
 - **The percentage differs from Claude's:** it is the previous reading. It updates in a few minutes.
 - **The account shows up as token morto (dead token):** sign in to it in Claude Code (`/login`) and click **Adicionar a conta logada agora**. The nickname and the place in the list stay.

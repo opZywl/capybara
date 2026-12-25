@@ -390,14 +390,16 @@ const AUTO_RECENTE_MS = 5000
 const AUTO_NO_PAINEL_MS = 60000
 
 async function swapState(rapido = false) {
+  const versao = await swap.readVersion()
+  const instalado = swap.instalado()
   const present = swap.isPresent()
-  const [settings, auto, versao] = await Promise.all([
-    present ? (rapido && swap.ajustesConhecidos()) || swap.readSettings() : null,
+  const [settings, auto] = await Promise.all([
+    instalado ? (rapido && swap.ajustesConhecidos()) || swap.readSettings() : null,
     swap.detectAuto(AUTO_NO_PAINEL_MS),
-    swap.readVersion(),
   ])
   return {
     present,
+    instalado,
     accounts: present ? swap.readAccounts() : null,
     settings,
     auto: { ...auto, saidaAoVivo: swap.temSaidaAoVivo() },
@@ -413,6 +415,7 @@ async function swapAction(action, payload = {}) {
       return { ok: true, state: await swapState() }
 
     case 'auto-start':
+      if (!swap.temContas()) return fail('adicione uma conta antes de ligar a troca automática')
       return naTravaAuto(async () => {
         const atual = await swap.detectAuto(AUTO_RECENTE_MS)
         if (atual.incerto) return fail('não deu pra conferir se a troca automática já está ligada; tente de novo')
@@ -439,6 +442,7 @@ async function swapAction(action, payload = {}) {
     // fazer, 3 quis trocar mas nao tinha alvo, 1 erro de verdade.
     case 'auto-once':
     case 'auto-dry': {
+      if (!swap.temContas()) return fail('adicione uma conta antes')
       const args = ['auto', '--once']
       if (action === 'auto-dry') args.push('--dry-run')
       const r = await swap.run(args, { timeout: 90000 })
@@ -588,6 +592,7 @@ async function swapAction(action, payload = {}) {
     }
 
     case 'export': {
+      if (!swap.temContas()) return fail('ainda não há conta para exportar')
       const r = await dialog.showSaveDialog(win, {
         title: 'Exportar contas',
         defaultPath: path.join(os.homedir(), 'contas.capybara'),
@@ -856,7 +861,7 @@ function anuncia(texto, nivel) {
   registra(texto, nivel)
 }
 async function anunciaAutoSwitch(subiuAgora) {
-  if (config.cswap === false || !swap.isPresent()) return
+  if (config.cswap === false || !swap.temContas()) return
   try {
     // recem-subido o processo ainda nao aparece no detect: nesse caso o que
     // vale e o ajuste gravado, que foi com o que ele subiu
@@ -891,7 +896,7 @@ function avisaAquecimento(ev) {
 // que estao com a janela parada, uma vez, e nunca na frente do usuario.
 async function garanteAquecimento() {
   if (config.aquecerAoAbrir === false || config.cswap === false) return false
-  if (!swap.isPresent()) return false
+  if (!swap.temContas()) return false
   try {
     const antes = renew.estado()
     if (!antes.frias) {
@@ -930,7 +935,7 @@ const INTERVALO_SYNC_MS = 20 * 60 * 1000
 let syncTimer = null
 let ultimoAvisoCofre = null
 async function sincronizaCofreAgora() {
-  if (config.cswap === false || !swap.isPresent()) return
+  if (config.cswap === false || !swap.temContas()) return
   try {
     const r = await renew.sincronizaCofre()
     if (r.pulado) {
@@ -974,7 +979,7 @@ const INCERTOS_ANTES_DE_ARRISCAR = 5
 let incertosSeguidos = 0
 async function sobeAutoSeFaltar() {
   if (config.autoSwitchOnStart === false || config.cswap === false) return false
-  if (!swap.isPresent()) return false
+  if (!swap.temContas()) return false
   // sem espera nao adianta: se a subida anterior ainda esta engatinhando, o
   // detectAuto nao a enxerga e a gente subiria uma segunda
   if (Date.now() - ultimaSubida < 45000) return false

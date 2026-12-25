@@ -90,13 +90,14 @@ const FAKE_AQUECIMENTO = {
     },
   ],
 }
+let estadoSwap = FAKE_STATE
 ipcMain.handle('swap-action', (_e, action, payload) => {
   swapCalls.push({ action, payload })
   if (action === 'renew-state') return { ok: true, aquecimento: FAKE_AQUECIMENTO }
   if (String(action).startsWith('renew-')) {
-    return { ok: true, message: '1 aquecida - 1 ja quente', aquecimento: FAKE_AQUECIMENTO, state: FAKE_STATE }
+    return { ok: true, message: '1 aquecida - 1 ja quente', aquecimento: FAKE_AQUECIMENTO, state: estadoSwap }
   }
-  return { ok: true, message: 'ok', state: FAKE_STATE }
+  return { ok: true, message: 'ok', state: estadoSwap }
 })
 
 // Repositorios de mentira pro harness: nenhum git roda aqui.
@@ -1330,6 +1331,86 @@ app.whenReady().then(async () => {
     `festa: o balao flutua (${JSON.stringify(soltos.happy)})`,
     soltos.happy.pecas === 1 && soltos.happy.certas === 1 && soltos.happy.olho,
   )
+
+  const visivel = (id) => js(`!!document.getElementById('${id}') && document.getElementById('${id}').offsetParent !== null`)
+  const texto = (id) => js(`(document.getElementById('${id}') || {}).textContent || ''`)
+  const usaEstado = async (estado) => {
+    estadoSwap = estado
+    await waitFor(() => js(`!swapBusy`))
+    await js(`pollSwap()`)
+  }
+  const LISTA_VAZIA = { activeNumber: null, accounts: [], nextPollMs: null, staleCache: true }
+  const SEM_CONTAS = { ...FAKE_STATE, instalado: true, accounts: LISTA_VAZIA }
+  const SEM_PROGRAMA = { ...FAKE_STATE, present: false, instalado: false, accounts: null, settings: null, versao: null }
+
+  win.webContents.send('real-usage', { session: { pct: 8, resetMs: 3600000 }, week: { pct: 42, resetMs: 90000000 }, source: 'cswap' })
+  win.webContents.send('accounts', CONTAS)
+  await waitFor(() => visivel('account-chip'))
+  win.webContents.send('accounts', LISTA_VAZIA)
+  win.webContents.send('real-usage', null)
+  await usaEstado(SEM_CONTAS)
+  check(
+    'instalado e sem conta: a tela inicial convida a adicionar',
+    (await waitFor(() => visivel('limits-vazio'))) && (await texto('limits-ajuda')) === 'Adicionar conta' && !/gerenciador/.test(await texto('limits-vazio-txt')),
+  )
+  check('e o e-mail da conta que saiu nao fica preso no topo', !(await visivel('account-chip')) && !(await visivel('accounts')))
+  await js(`document.getElementById('limits-ajuda').click()`)
+  check('o convite ja abre em adicionar conta', (await js(`document.body.classList.contains('swap-open') && swapView`)) === 'add' && (await visivel('sw-add')))
+  await waitFor(() => js(`!swapBusy`))
+  await js(`document.getElementById('sw-back').click()`)
+  check(
+    'painel de contas sem conta: explica e deixa o adicionar a vista',
+    !(await visivel('sw-missing')) && (await visivel('sw-vazio')) && (await visivel('sw-primeira')) && !(await visivel('sw-auto-btn')),
+  )
+  await js(`(document.getElementById('sw-primeira') || document.body).click()`)
+  check('o botao do aviso leva pro adicionar', (await js(`swapView`)) === 'add')
+  const vazias = JSON.parse(
+    await js(
+      `JSON.stringify(Object.keys(VIEW_TITLES).map((v) => {
+         goSwap(v)
+         const on = [...document.querySelectorAll('#sw-body .sw-view.on')]
+         return { v, telas: on.length, texto: on.map((o) => o.innerText).join(' ') }
+       }))`,
+    ),
+  )
+  check(
+    'com a lista vazia, nenhuma tela do painel quebra',
+    vazias.length === 10 && vazias.every((x) => x.telas === 1 && x.texto.trim() && !/undefined|NaN|null|\[object/.test(x.texto)),
+  )
+  await js(`goSwap('backup')`)
+  check('sem conta, o backup so oferece trazer', !(await visivel('sw-export-all')) && !(await visivel('sw-export')) && (await visivel('sw-import')))
+  await js(`goSwap('auto')`)
+  check('sem conta, os ajustes da troca abrem, sem "agir agora"', (await visivel('sw-threshold')) && !(await visivel('sw-once')))
+  check('as configuracoes dizem que falta a conta', (await texto('set-swap-state')) === 'nenhuma conta')
+  await usaEstado({ ...SEM_CONTAS, auto: { running: true, pid: 9, threshold: 85, strategy: 'best', mine: true, saidaAoVivo: true } })
+  await js(`goSwap('menu')`)
+  check('troca automatica rodando sem conta ainda da pra parar', (await visivel('sw-auto-btn')) && (await texto('sw-auto-btn')) === 'Parar auto-switch')
+  await usaEstado(SEM_CONTAS)
+  await js(`document.getElementById('sw-close').click(); document.getElementById('min').click()`)
+  check(
+    'compacto sem conta: nada da conta antiga na tela',
+    (await texto('mini-pct')) === '\u2014' && !(await visivel('mini-acct')) && !(await visivel('mini-contas')) && !(await visivel('mini-limites')),
+  )
+  await js(`document.getElementById('min').click()`)
+
+  await usaEstado(SEM_PROGRAMA)
+  await js(`document.getElementById('swapbtn').click()`)
+  check('sem o programa: avisa e nao mostra o painel', (await visivel('sw-missing')) && !(await visivel('sw-body')) && (await texto('set-swap-state')) === 'não instalado')
+  await usaEstado({ ...FAKE_STATE, instalado: false })
+  check('contas guardadas e programa sumido: mostra as contas e o aviso', (await visivel('sw-missing')) && (await visivel('sw-body')) && !(await visivel('sw-vazio')))
+  await usaEstado(FAKE_STATE)
+  check('com conta, o painel volta ao normal', !(await visivel('sw-missing')) && !(await visivel('sw-vazio')) && (await visivel('sw-auto-btn')))
+  await js(`document.getElementById('sw-close').click()`)
+  win.webContents.send('accounts', { ...CONTAS, accounts: [{ ...CONTAS.accounts[0], five: null, seven: null }] })
+  check('conta guardada e ainda sem leitura: nao diz que falta conta', await waitFor(async () => (await visivel('limits-vazio')) && !/sem conta/i.test(await texto('limits-vazio')) && !(await visivel('limits-ajuda'))))
+  await js(`window.cfgAntes = currentConfig; currentConfig = { ...currentConfig, cswap: false }; true`)
+  win.webContents.send('accounts', null)
+  check('com as contas desligadas, o convite leva pras configuracoes', (await waitFor(async () => /desligadas/.test(await texto('limits-vazio-tit')))) && (await js(`document.getElementById('limits-ajuda').click(); document.body.classList.contains('settings-open')`)))
+  await js(`document.getElementById('set-cancel').click(); currentConfig = window.cfgAntes; true`)
+  win.webContents.send('accounts', { erro: 'falhou', accounts: [] })
+  check('erro ao ler as contas aparece na tela', await waitFor(async () => (await visivel('acs-erro')) && /falhou/.test(await texto('acs-erro'))))
+  win.webContents.send('accounts', CONTAS)
+  await waitFor(() => visivel('account-chip'))
 
   check(
     'clique no #min colapsa o widget',

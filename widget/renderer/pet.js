@@ -713,23 +713,62 @@ function metricaHtml(rotulo, w, destaque) {
     `</div>`
   )
 }
+const SEM_PORCENTAGEM = {
+  programa: {
+    titulo: 'Sem conta configurada',
+    texto: 'Os tokens acima vêm dos seus logs. Para ver quanto do limite já foi, configure o gerenciador de contas.',
+    botao: 'Como configurar',
+    tela: 'menu',
+  },
+  contas: {
+    titulo: 'Sem conta configurada',
+    texto: 'Os tokens acima vêm dos seus logs. Para ver quanto do limite já foi, adicione a conta que você usa no Claude Code.',
+    botao: 'Adicionar conta',
+    tela: 'add',
+  },
+  desligadas: {
+    titulo: 'Contas desligadas',
+    texto: 'Os tokens acima vêm dos seus logs. Para ver quanto do limite já foi, marque "Várias contas" nas configurações.',
+    botao: 'Abrir configurações',
+    tela: 'configuracoes',
+  },
+  leitura: {
+    titulo: 'Esperando a primeira leitura',
+    texto: 'A conta está guardada, mas o uso dela ainda não foi lido. Costuma levar um minuto. Se demorar, o selo ao lado do nome diz o motivo.',
+  },
+}
+function motivoSemPorcentagem() {
+  if (currentConfig.cswap === false) return SEM_PORCENTAGEM.desligadas
+  if (contasAgora.length) return SEM_PORCENTAGEM.leitura
+  return swapState && swapState.present ? SEM_PORCENTAGEM.contas : SEM_PORCENTAGEM.programa
+}
+function renderSemPorcentagem() {
+  const m = motivoSemPorcentagem()
+  el('limits-vazio-tit').textContent = m.titulo
+  el('limits-vazio-txt').textContent = m.texto
+  el('limits-ajuda').textContent = m.botao || ''
+  el('limits-ajuda').hidden = !m.botao
+}
 function renderAccounts(d) {
   const box = el('accounts-list')
   const wrap = el('accounts')
   const div = el('accounts-divider')
   const list = d && d.accounts ? d.accounts : []
   const erro = el('acs-erro')
-  erro.textContent = d && d.erro ? `não deu pra ler as contas: ${d.erro}` : ''
-  erro.hidden = !(d && d.erro)
-  if (d && d.erro) {
-    wrap.hidden = false
-    div.hidden = false
-  }
+  const deuErro = !!(d && d.erro)
+  erro.textContent = deuErro ? `não deu pra ler as contas: ${d.erro}` : ''
+  erro.hidden = !deuErro
   document.body.classList.toggle('cswap-on', list.length > 0)
-  wrap.hidden = !list.length
-  div.hidden = !list.length
+  wrap.hidden = !list.length && !deuErro
+  div.hidden = wrap.hidden
+  contasAgora = list
+  renderSemPorcentagem()
   if (!list.length) {
     box.innerHTML = ''
+    el('acs-age').textContent = ''
+    limitesPorModelo = []
+    renderMini(list, null)
+    if (lastData) renderModels(lastData.byModel || [])
     return
   }
   let freshest = null
@@ -766,7 +805,6 @@ function renderAccounts(d) {
     box.appendChild(item)
   }
   const ativa = list.find((a) => a.active)
-  contasAgora = list
   renderMini(list, ativa)
   limitesPorModelo = ativa && ativa.scoped ? ativa.scoped : []
   if (lastData) renderModels(lastData.byModel || [])
@@ -1456,9 +1494,13 @@ function renderSwapMappings() {
 function applySwapState(s) {
   swapState = s
   const auto = s.auto || { running: false }
-  el('sw-missing').hidden = s.present
+  const vazio = !accountsList().length
+  el('sw-missing').hidden = s.present && s.instalado !== false
   el('sw-body').hidden = !s.present
+  el('sw-vazio').hidden = !vazio
+  document.body.classList.toggle('sem-contas', vazio)
   document.body.classList.toggle('auto-on', !!auto.running)
+  renderSemPorcentagem()
   const detail = auto.running
     ? `auto ligado${auto.threshold != null ? ` · ${Math.round(auto.threshold)}%` : ''}${
         auto.strategy ? ` · ${ESTRATEGIA[auto.strategy] || auto.strategy}` : ''
@@ -1467,7 +1509,7 @@ function applySwapState(s) {
   el('sw-auto-text').textContent = auto.running && !auto.mine ? `${detail} · fora do widget` : detail
   el('sw-auto-btn').textContent = auto.running ? 'Parar auto-switch' : 'Ativar auto-switch'
   el('sw-auto-btn').dataset.act = auto.running ? 'auto-stop' : 'auto-start'
-  el('set-swap-state').textContent = s.present ? detail : 'não instalado'
+  el('set-swap-state').textContent = !s.present ? 'não instalado' : vazio && !auto.running ? 'nenhuma conta' : detail
   el('sw-fora').hidden = !(auto.running && (!auto.mine || !auto.saidaAoVivo))
   el('sw-auto-x').textContent = `${Math.round(Number(cfg('autoswitch.threshold', 90)))}% ›`
   if (!document.body.classList.contains('swap-open')) fillSwapSettings()
@@ -1867,6 +1909,7 @@ window.api.onAccounts((d) => {
   renderAccounts(d)
   const active = d && d.accounts ? d.accounts.find((a) => a.active) : null
   if (active) showProfile({ email: active.email, name: active.alias, plan: active.plano || null })
+  else if (d && !d.erro) showProfile(null)
   fitSize()
 })
 window.api.onRealUsage((u) => {
@@ -1930,8 +1973,11 @@ el('close').addEventListener('click', () => window.api.quit())
 el('bandeja').addEventListener('click', () => window.api.esconder())
 el('usage').addEventListener('click', () => window.api.openUsage())
 el('brand').addEventListener('click', () => window.api.openSite())
-el('limits-ajuda').addEventListener('click', openSwap)
-
+el('limits-ajuda').addEventListener('click', () => {
+  const { tela } = motivoSemPorcentagem()
+  if (tela === 'configuracoes') openSettings()
+  else openSwap(null, tela)
+})
 
 // settings panel
 // snapshot of the editable fields, to tell whether there are unsaved changes
@@ -2038,12 +2084,12 @@ el('set-save').addEventListener('click', () => {
 })
 // painel do cswap: abrir, fechar e acoes
 let swapFromSettings = false
-function openSwap(origem) {
+function openSwap(origem, tela = 'menu') {
   swapFromSettings = origem === 'settings'
   document.body.classList.remove('collapsed', 'settings-open', 'git-open')
   fillSwapSettings()
   document.body.classList.add('swap-open')
-  goSwap('menu')
+  goSwap(tela)
   swapCall('state')
 }
 el('set-swap-open').addEventListener('click', () => openSwap('settings'))
@@ -2064,6 +2110,7 @@ el('sw-close').addEventListener('click', () => {
   fitSize()
 })
 el('sw-back').addEventListener('click', () => goSwap('menu'))
+el('sw-primeira').addEventListener('click', () => goSwap('add'))
 for (const b of document.querySelectorAll('#sw-body .sw-item')) {
   b.addEventListener('click', () => goSwap(b.dataset.go))
 }

@@ -101,7 +101,7 @@ const conta = () => ({
   ageMs: contas.ageMs,
 })
 const swapFake = semRuido({
-  isPresent: () => true,
+  temContas: () => true,
   readAccounts: () => ({ activeNumber: 1, accounts: [conta()], nextPollMs: null, staleCache: false }),
   readLog: () => ({ carimbo: contas.log, linhas: [{ hora: '10:00', texto: contas.log }] }),
   misturaLog: (linhas) => linhas,

@@ -67,7 +67,7 @@ Module._load = function (pedido) {
   if (pedido === 'electron') return electronFake
   if (pedido === './swap') {
     return semRuido({
-      isPresent: () => false,
+      temContas: () => false,
       readAccounts: () => null,
       detectAuto: async () => ({ running: true, incerto: false, pids: [] }),
       readSettings: async () => ({ values: {} }),

@@ -5,7 +5,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "npm run test:parity && npm run test:pacote && npm run test:usage && npm run test:tick && npm run test:envios && npm run test:janela && npm run test:swap && npm run test:swap-cache && npm run test:swap-custo && npm run test:renew && npm run test:renew-cmd && npm run test:log && npm run test:actions && npm run test:capy && npm run test:autostart && npm run test:instancia && npm run test:bandeja && npm run test:auto && npm run test:pull && npm run test:scan && npm run test:smoke",
+    "test": "npm run test:parity && npm run test:pacote && npm run test:usage && npm run test:tick && npm run test:envios && npm run test:janela && npm run test:swap && npm run test:primeira-conta && npm run test:swap-cache && npm run test:swap-custo && npm run test:renew && npm run test:renew-cmd && npm run test:log && npm run test:actions && npm run test:capy && npm run test:autostart && npm run test:instancia && npm run test:bandeja && npm run test:auto && npm run test:pull && npm run test:scan && npm run test:smoke",
     "test:parity": "node test/bridge-parity.js",
     "test:pacote": "node test/pacote.js",
     "test:usage": "node test/usage.js",
@@ -13,6 +13,7 @@
     "test:envios": "node test/envios.js",
     "test:janela": "node test/janela.js",
     "test:swap": "node test/swap-read.js",
+    "test:primeira-conta": "node test/primeira-conta.js",
     "test:swap-cache": "node test/swap-cache.js",
     "test:swap-custo": "node test/swap-custo.js",
     "test:renew": "node test/renew.js",

@@ -47,7 +47,9 @@ jobs:
           npm run test:janela
 
       - name: Leitura do estado das contas
-        run: npm run test:swap
+        run: |
+          npm run test:swap
+          npm run test:primeira-conta
 
       - name: Cache e custo das leituras do cswap
         run: |

@@ -6,6 +6,17 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: a primeira conta entra pelo widget
+
+- Sem conta nenhuma, o painel ⇄ dizia "não encontrado" mesmo com o gerenciador
+  instalado, e não havia como adicionar a primeira. Agora ele mostra o botão
+  **Adicionar conta**, e a tela inicial também.
+- "Não encontrado" só aparece quando o programa falta mesmo. Instalou com o
+  widget aberto? O painel aparece sozinho, sem reabrir.
+- Sem conta, a troca automática não sobe mais à toa.
+- Tirar a última conta limpa o e-mail e as porcentagens dela da tela.
+- Quando não dá para ler as contas, o motivo aparece. Antes ele ficava escondido.
+
 ### Corrigido: contas no Linux
 
 - O widget lê as contas na mesma pasta que o `cswap` usa em cada sistema. No

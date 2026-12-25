@@ -86,7 +86,7 @@ function monta() {
     if (pedido === './autostart') return semRuido({ instalado: () => true, noDesktop: () => true })
     if (pedido === './swap') {
       return semRuido({
-        isPresent: () => false,
+        temContas: () => false,
         readAccounts: () => null,
         readLog: () => ({ carimbo: '', linhas: [] }),
         detectAuto: async () => ({ running: true }),

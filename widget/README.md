@@ -87,7 +87,9 @@ Todos navegam por menu, uma tela por vez.
 
 **Contas**: ligar e desligar a troca automática, limite de troca e estratégia,
 ajustes avançados, adicionar conta (a logada agora ou por token), pastas fixas,
-backup, valores padrão e diagnóstico.
+backup, valores padrão e diagnóstico. Sem nenhuma conta guardada, o painel abre
+com o botão **Adicionar conta** e esconde o que ainda não serve. Se o
+gerenciador não estiver instalado, é isso que ele diz.
 
 **Repositórios**: varre as pastas do `sources.json` (ou a pasta que contém o
 repositório), agrupa em atrasados / com mudanças / em dia / sem remoto e
@@ -250,6 +252,7 @@ npm test    parity + leitura + comandos + scripts + pull + smoke
 |---|---|
 | `test/bridge-parity.js` | todo `window.api.x` usado existe no preload |
 | `test/swap-read.js` | leitura do estado das contas, sem escrever nada |
+| `test/primeira-conta.js` | sem o gerenciador, sem conta e com a primeira conta |
 | `test/actions.js` | o argv que cada botão monta, sem executar comando |
 | `test/capy.js` | execução e bloqueios dos scripts, em repositório de mentira |
 | `test/git-pull.js` | pull real em repositórios descartáveis, seis cenários |

@@ -30,8 +30,28 @@ function readJson(p) {
   }
 }
 
+let seqLida = null
+function leSequencia() {
+  const p = path.join(backupRoot(), 'sequence.json')
+  try {
+    seqLida = { p, seq: JSON.parse(fs.readFileSync(p, 'utf8')) }
+  } catch (e) {
+    if (e.code === 'ENOENT' || (seqLida && seqLida.p !== p)) seqLida = null
+  }
+  return seqLida && seqLida.seq
+}
+function contasGuardadas() {
+  const seq = leSequencia()
+  return seq && seq.accounts && typeof seq.accounts === 'object' ? seq.accounts : {}
+}
+function temContas() {
+  return Object.keys(contasGuardadas()).length > 0
+}
+function instalado() {
+  return !!(versao || achaBin())
+}
 function isPresent() {
-  return !!readJson(path.join(backupRoot(), 'sequence.json'))
+  return instalado() || temContas()
 }
 
 function windowOf(o) {
@@ -324,8 +344,7 @@ function entryFor(seqAccount, number, usage, activeNumber, inRotation) {
 
 function readAccounts() {
   const root = backupRoot()
-  const seq = readJson(path.join(root, 'sequence.json'))
-  if (!seq || !seq.accounts) return null
+  const seq = { ...leSequencia(), accounts: contasGuardadas() }
 
   const cache = readJson(path.join(root, 'cache', 'usage.json'))
   const table = cache && cache.schemaVersion === CACHE_SCHEMA && cache.accounts ? cache.accounts : {}
@@ -345,7 +364,7 @@ function readAccounts() {
     accounts.push(entryFor(seq.accounts[String(n)], n, table[String(n)], activeNumber, rotation.includes(n)))
   }
 
-  let nextPollMs = cache ? null : 0
+  let nextPollMs = cache || !accounts.length ? null : 0
   for (const conta of accounts) {
     const u = table[String(conta.number)]
     if (!rotation.includes(conta.number) || !u || Number(u.authDeadStrikes) > 0) continue
@@ -359,29 +378,35 @@ function readAccounts() {
   return { activeNumber, accounts, nextPollMs, staleCache: !cache }
 }
 
-let binResolved
-function resolveBin() {
-  if (binResolved !== undefined) return binResolved
-  const candidates = []
-  if (process.env.CSWAP_BIN) candidates.push(process.env.CSWAP_BIN)
-  const appdata = process.env.APPDATA
-  if (appdata) {
-    const pyRoot = path.join(appdata, 'Python')
+const nomeDoBin = () => (process.platform === 'win32' ? 'cswap.exe' : 'cswap')
+function ehArquivo(p) {
+  try {
+    return fs.statSync(p).isFile()
+  } catch {
+    return false
+  }
+}
+function pastasDoBin() {
+  const pastas = []
+  const emCadaPython = (raiz, sub) => {
     try {
-      for (const d of fs.readdirSync(pyRoot)) {
-        candidates.push(path.join(pyRoot, d, 'Scripts', 'cswap.exe'))
-      }
+      for (const d of fs.readdirSync(raiz)) pastas.push(path.join(raiz, d, sub))
     } catch {}
   }
-  binResolved = candidates.find((c) => {
-    try {
-      return fs.statSync(c).isFile()
-    } catch {
-      return false
-    }
-  })
-  if (!binResolved) binResolved = process.platform === 'win32' ? 'cswap.exe' : 'cswap'
-  return binResolved
+  if (process.env.APPDATA) emCadaPython(path.join(process.env.APPDATA, 'Python'), 'Scripts')
+  for (const d of String(process.env.PATH || '').split(path.delimiter)) pastas.push(d.replace(/"/g, ''))
+  pastas.push(path.join(os.homedir(), '.local', 'bin'))
+  emCadaPython(path.join(os.homedir(), 'Library', 'Python'), 'bin')
+  return pastas.filter((d) => path.isAbsolute(d))
+}
+let binAchado = null
+function achaBin() {
+  if (binAchado && ehArquivo(binAchado)) return binAchado
+  binAchado = [process.env.CSWAP_BIN, ...pastasDoBin().map((d) => path.join(d, nomeDoBin()))].find((p) => p && ehArquivo(p)) || null
+  return binAchado
+}
+function resolveBin() {
+  return achaBin() || nomeDoBin()
 }
 
 // Opcional (cswapRefresh): chama `cswap list --json`, que so faz o
@@ -423,9 +448,12 @@ const ALLOWED = new Set([
   '--version',
 ])
 
-let versao
+let versao = null
+let versaoPedidaA = null
 async function readVersion() {
-  if (versao !== undefined) return versao
+  const bin = resolveBin()
+  if (versao || versaoPedidaA === bin) return versao
+  versaoPedidaA = bin
   const r = await run(['--version'])
   versao = r.ok ? (r.stdout || '').trim().replace(/^cswap\s*/i, '') || null : null
   return versao
@@ -811,6 +839,8 @@ function readMappings() {
 }
 
 module.exports = {
+  instalado,
+  temContas,
   isPresent,
   readAccounts,
   refresh,
