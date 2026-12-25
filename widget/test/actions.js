@@ -213,12 +213,36 @@ async function recusa(nome, acao, payload) {
   await diz('mover pra um slot com dono: as duas trocam de lugar, e a tela conta', 'move', { id: 2, slot: 1 }, { stdout: 'Swapped Account 2 and Account 1:\n  1: contato@lucas-lima.dev\n  2: zywl@lucas-lima.dev' }, true, /slot 1 já era da conta zywl.*trocaram/)
   await diz('mover pro slot em que ela ja esta', 'move', { id: 2, slot: 2 }, { stdout: 'Already in slot 2: contato@lucas-lima.dev' }, true, /^conta 2 \(contato\) já está no slot 2$/)
   await diz('apelido de outra conta: diz de quem', 'add', { alias: 'zywl' }, { ok: false, code: 1, stdout: '', stderr: "Error: Alias 'zywl' is already used by account 1" }, false, /^o apelido zywl já é da conta 1 \(zywl\); nada foi adicionado/)
-  await esperado(
-    'registrar token',
-    'add-token',
-    { token: 'sk-ant-abc', alias: 'api', slot: 4, email: 'a@b.com' },
-    ['add-token', 'sk-ant-abc', '--alias', 'api', '--slot', '4', '--email', 'a@b.com'],
+  const comToken = { token: 'sk-ant-abc', slot: 4, email: 'a@b.com' }
+  const GUARDOU = { stdout: 'Added Account 4: a@b.com [personal] (from API key)' }
+  const registra = async (payload, ...seguidas) => {
+    respostas = seguidas
+    const v = await argv('add-token', payload)
+    respostas = []
+    return v
+  }
+  const semApelido = await registra(comToken, GUARDOU)
+  check('registrar token', igual(semApelido.args, [['add-token', '-', '--slot', '4', '--email', 'a@b.com']]), JSON.stringify(semApelido.args))
+  check('o token vai pelo stdin, fora da lista de processos', semApelido.stdin[0] === 'sk-ant-abc\n' && !JSON.stringify(semApelido.args).includes('sk-ant'), JSON.stringify(semApelido.args))
+  const comApelido = await registra({ ...comToken, alias: 'api' }, GUARDOU, { stdout: "Set alias 'api' for Account 4" })
+  check(
+    'token com apelido: guarda e depois grava o apelido na conta que entrou',
+    comApelido.r.ok && igual(comApelido.args, [['add-token', '-', '--slot', '4', '--email', 'a@b.com'], ['alias', '4', 'api']]),
+    JSON.stringify(comApelido.args),
   )
+  const tokenRenovado = await registra({ token: 'sk-ant-abc', email: 'a@b.com', alias: 'api' }, { stdout: 'Updated token for Account 6 (a@b.com [personal]).' }, {})
+  check('token de conta que ja existe: o apelido vai pra ela', igual(tokenRenovado.args[1], ['alias', '6', 'api']) && /já estava guardada/.test(tokenRenovado.r.message), tokenRenovado.r.message)
+  const apelidoRepetido = await registra({ ...comToken, alias: 'zywl' }, GUARDOU, { ok: false, code: 1, stdout: '', stderr: "Error: Alias 'zywl' is already used by account 1" })
+  check(
+    'apelido que ja tem dono: diz que o token entrou e que o apelido nao',
+    apelidoRepetido.r.ok && /^conta 4 guardada, mas sem o apelido: zywl já é da conta 1 \(zywl\)$/.test(apelidoRepetido.r.message),
+    apelidoRepetido.r.message,
+  )
+  const apelidoRecusado = await registra({ ...comToken, alias: 'api' }, GUARDOU, { ok: false, code: 1, stdout: '', stderr: 'Error: motivo do cswap' })
+  check('outro erro no apelido tambem aparece', apelidoRecusado.r.ok && /mas sem o apelido: Error: motivo do cswap$/.test(apelidoRecusado.r.message), apelidoRecusado.r.message)
+  const naoEntrou = await registra({ ...comToken, alias: 'api' }, { stdout: 'Slot 4 already occupied\nx@y.com [personal]\nOverwrite slot 4? [y/N] Cancelled' })
+  check('token que nao entrou nao mexe em apelido nenhum', naoEntrou.r.ok === false && naoEntrou.args.length === 1, JSON.stringify(naoEntrou.args))
+  await recusa('apelido invalido', 'add-token', { token: 'sk-ant-abc', alias: 'meu apelido' })
 
   await esperado('checar agora', 'auto-once', {}, ['auto', '--once'])
   await esperado('simular', 'auto-dry', {}, ['auto', '--once', '--dry-run'])

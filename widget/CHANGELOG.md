@@ -6,6 +6,14 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: cadastrar token com apelido
+
+- Com um apelido preenchido, **Registrar token** sempre dava erro. Agora a conta
+  é guardada e o apelido é gravado em seguida. Se o apelido já for de outra
+  conta, a tela diz que o token entrou e o apelido não.
+- O token não aparece mais na tela enquanto você digita, nem na lista de
+  processos do computador.
+
 ### Corrigido: adicionar conta em um slot que já tem dono
 
 - A tela dizia "conta adicionada" mesmo quando nada tinha sido adicionado. Agora

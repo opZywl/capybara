@@ -584,7 +584,7 @@ Vai mexer no código? Os testes e as convenções estão em [como contribuir](do
 - **O que sai do PC:** a consulta de uso e de plano, a renovação do login e a mensagem de [aquecer](#aquecer), direto para a Anthropic, e uma pergunta por dia ao PyPI sobre a versão do gerenciador de contas. Não há servidor do capybara no meio, nem coleta de dados.
 - **O que mais usa a rede:** o Git, quando você verifica ou atualiza repositórios, e o backup das memórias, se você ligar.
 - **Onde ficam os logins:** em `.claude-swap-backup`, na sua pasta de usuário (no Linux, em `~/.local/share/claude-swap`). No Windows eles não são criptografados: quem entra na sua conta do Windows consegue usar. Não coloque essa pasta em nuvem nem envie para ninguém.
-- **Token é senha.** Para cadastrar um, use `cswap add-token` no terminal, que não mostra o que você digita. Não cole em uma conversa com o Claude.
+- **Token é senha.** Para cadastrar um, use **adicionar conta** no widget ou `cswap add-token` no terminal: nenhum dos dois mostra o que você digita. Não cole em uma conversa com o Claude.
 - **O widget não apaga nem envia nada dos seus projetos.** Ele só baixa o que falta, quando você clica.
 
 Use só contas suas e veja o que os termos da Anthropic dizem para o seu plano.

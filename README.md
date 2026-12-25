@@ -586,7 +586,7 @@ Going to change the code? The tests and the conventions are in [how to contribut
 - **What leaves the PC:** the usage and plan queries, the login renewal and the [warm-up](#warming-up) message, straight to Anthropic, and one question a day to PyPI about the account manager's version. There is no capybara server in between, and no data collection.
 - **What else uses the network:** Git, when you check or update repositories, and the memory backup, if you turn it on.
 - **Where the logins are:** in `.claude-swap-backup`, in your user folder (on Linux, in `~/.local/share/claude-swap`). On Windows they are not encrypted: whoever gets into your Windows account can use them. Do not put that folder in the cloud or send it to anyone.
-- **A token is a password.** To add one, use `cswap add-token` in the terminal, which does not show what you type. Do not paste it into a conversation with Claude.
+- **A token is a password.** To add one, use **adicionar conta** (add account) in the widget or `cswap add-token` in the terminal: neither shows what you type. Do not paste it into a conversation with Claude.
 - **The widget neither deletes nor sends anything from your projects.** It only downloads what is missing, when you click.
 
 Use only accounts that are yours, and check what Anthropic's terms say about your plan.

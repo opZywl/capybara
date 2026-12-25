@@ -2895,6 +2895,7 @@ body.auto-on #sw-auto-dot {
   color: var(--text);
 }
 #swap select,
+#swap input[type='password'],
 #swap input[type='text'] {
   width: 100%;
   margin-top: 4px;
@@ -2906,10 +2907,12 @@ body.auto-on #sw-auto-dot {
   padding: 5px 7px;
   outline: none;
 }
+#swap input[type='password'],
 #swap input[type='text'] {
   margin-bottom: 7px;
 }
 #swap select:focus,
+#swap input[type='password']:focus,
 #swap input[type='text']:focus {
   border-color: rgba(255, 255, 255, 0.26);
 }

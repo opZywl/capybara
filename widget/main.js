@@ -395,22 +395,26 @@ function comNome(numero) {
   return nome ? `${numero} (${nome})` : String(numero)
 }
 const NADA = 'nada foi adicionado'
+function apelidoComDono(r) {
+  const m = /Alias '([^']+)' is already used by account (\d+)/.exec(r.stderr)
+  return m && `${m[1]} já é da conta ${comNome(m[2])}`
+}
 function recadoDoAdd(r) {
   const texto = `${r.stdout}\n${r.stderr}`
   const acha = (re) => (re.exec(texto) || [])[1]
-  const alheio = /Alias '([^']+)' is already used by account (\d+)/.exec(texto)
-  if (alheio) return fail(`o apelido ${alheio[1]} já é da conta ${comNome(alheio[2])}; ${NADA}`)
+  if (apelidoComDono(r)) return fail(`o apelido ${apelidoComDono(r)}; ${NADA}`)
   if (/No active Claude account/.test(texto)) return fail(`o Claude Code está sem login; use /login nele e tente de novo`)
   if (/Cancelled/.test(texto)) {
     const slot = acha(/Slot (\d+) already occupied/)
     if (!slot) return fail(`o cswap cancelou; ${NADA}`)
     return fail(`o slot ${slot} já é da conta ${nomeDa(slot) || slot}; ${NADA}. Escolha outro ou deixe em branco`)
   }
-  const renovada = r.ok && acha(/^Updated (?:credentials|token|API key) for Account (\d+)/m)
-  if (renovada) return done(`conta ${comNome(renovada)} já estava guardada; o login dela foi atualizado`)
-  const nova = acha(/^Added Account (\d+)/m)
+  const renovada = acha(/^Updated (?:credentials|token|API key) for Account (\d+)/m)
+  const numero = renovada || acha(/^Added Account (\d+)/m)
+  const conta = numero ? `conta ${comNome(numero)}` : 'conta'
   const antes = acha(/^Moved from slot (\d+)/m)
-  return done(`conta ${nova ? `${comNome(nova)} ` : ''}guardada${antes ? `; ela saiu do slot ${antes}` : ''}`, r)
+  const recado = renovada ? 'já estava guardada; o login dela foi atualizado' : `guardada${antes ? `; ela saiu do slot ${antes}` : ''}`
+  return { ...done(`${conta} ${recado}`, r), numero }
 }
 function semContaEmUso() {
   if (!swap.temContas()) return 'adicione uma conta antes'
@@ -614,15 +618,22 @@ async function swapAction(action, payload = {}) {
     case 'add-token': {
       const token = String(payload.token || '').trim()
       if (!token || /\s/.test(token) || token.length > 400) return fail('token invalido')
-      const args = ['add-token', token]
-      const extra = optAliasSlot(payload, args)
+      const args = ['add-token', '-']
+      const extra = optAliasSlot(payload, []) || optAliasSlot({ slot: payload.slot }, args)
       if (extra) return extra
       const email = String(payload.email || '').trim()
       if (email) {
         if (!IDENT.test(email)) return fail('email invalido')
         args.push('--email', email)
       }
-      return recadoDoAdd(await swap.run(args))
+      const r = await swap.run(args, { stdin: `${token}\n` })
+      const guardou = recadoDoAdd(r)
+      const alias = String(payload.alias || '').trim()
+      if (!guardou.ok || !alias) return guardou
+      if (!guardou.numero) return { ...guardou, message: `${guardou.message}, mas sem o apelido; grave ele com o botão direito na conta` }
+      const a = await swap.run(['alias', guardou.numero, alias])
+      if (a.ok) return recadoDoAdd(r)
+      return { ...guardou, message: `${guardou.message}, mas sem o apelido: ${apelidoComDono(a) || done('', a).message}` }
     }
     case 'token-status': {
       const r = await swap.run(['list', '--token-status'])

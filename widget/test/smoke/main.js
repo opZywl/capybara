@@ -1428,6 +1428,15 @@ app.whenReady().then(async () => {
   delete respostaDe.add
   const aceito = await enviaAdd('add', 'sw-add', { 'sw-add-alias': 'nova', 'sw-add-slot': '3' })
   check('conta guardada: os campos ficam limpos pra proxima', aceito === '|', aceito)
+  check(
+    'o token digitado nao aparece na tela, e o campo tem a cara dos outros',
+    await js(
+      `(() => {
+         const [a, b] = ['sw-token', 'sw-token-email'].map((id) => getComputedStyle(document.getElementById(id)))
+         return document.getElementById('sw-token').type === 'password' && ['height', 'borderRadius', 'backgroundColor', 'padding', 'fontSize', 'width'].every((k) => a[k] === b[k])
+       })()`,
+    ),
+  )
   await js(`document.getElementById('sw-close').click()`)
   const semNinguem = { ...CONTAS, activeNumber: null, foraDaLista: false, accounts: CONTAS.accounts.map((c) => ({ ...c, active: false })) }
   win.webContents.send('real-usage', null)
