@@ -87,6 +87,30 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
   const livre = await capy.executar('skills', ['list'])
   check('skills list passa e sai no formato de lista', livre.ok && /capybara-teste/.test(livre.texto), livre.texto)
 
+  const REPO = path.join(__dirname, '..', '..')
+  const le = (...p) => fs.readFileSync(path.join(REPO, ...p), 'utf8')
+  const textos = (lista) => [...lista.matchAll(/'([^']+)'/g)].map((m) => m[1])
+  const naTela = [
+    ...[...le('widget', 'renderer', 'index.html').matchAll(/data-cmd="([^"]+)"(?: data-args="([^"]+)")?/g)].map((m) => [m[1], m[2] ? [m[2]] : []]),
+    ...[...le('widget', 'renderer', 'pet.js').matchAll(/cmd: '([^']+)', args: (\[[^\]]*\])/g)].map((m) => [m[1], textos(m[2])]),
+    ...[...le('widget', 'main.js').matchAll(/capy\.executar\('([^']+)', (\[.*\])\)/g)].map((m) => [m[1], textos(m[2])]),
+  ]
+  const semNotas = (cmd) => le(capy.SCRIPTS[cmd]).split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')
+  const atende = (cmd, arg) => new RegExp(`-(?:not)?contains '${arg}'|-(?:eq|ne) '${arg}'|'${arg}'\\s*\\{|^param\\(.*= '${arg}'\\)`, 'm').test(semNotas(cmd))
+  check('achou os botoes e as chamadas da tela', naTela.length >= 15, String(naTela.length))
+  for (const [cmd, args] of naTela) {
+    check(`a tela oferece ${[cmd, ...args].join(' ')}: o widget deixa passar`, capy.validar(cmd, args) === null, capy.validar(cmd, args) || '')
+  }
+  const oferecidos = [...naTela, ...Object.entries(capy.ARGS_OK).map(([cmd, args]) => [cmd, [...args]])]
+  for (const par of new Set(oferecidos.flatMap(([cmd, args]) => args.map((a) => `${cmd} ${a}`)))) {
+    const [cmd, arg] = par.split(' ')
+    check(`${capy.SCRIPTS[cmd]} atende ${arg}`, atende(cmd, arg))
+  }
+  check(
+    'todo comando da lista tem o script no repositorio',
+    Object.values(capy.SCRIPTS).every((s) => fs.existsSync(path.join(REPO, s))),
+  )
+
   fs.rmSync(tmp, { recursive: true, force: true })
   console.log(results.join('\n'))
   const falhas = results.filter((x) => x.startsWith('FALHOU')).length

@@ -6,6 +6,12 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: o botão das skills
+
+- **Sincronizar skills** pedia ao script um comando que não existe, e a resposta
+  era o texto de ajuda. Agora o botão é **Instalar skills** e faz o mesmo que
+  `skills.cmd install`.
+
 ### Corrigido: cadastrar token com apelido
 
 - Com um apelido preenchido, **Registrar token** sempre dava erro. Agora a conta

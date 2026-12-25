@@ -26,9 +26,9 @@ const SCRIPTS = {
 }
 
 const ARGS_OK = {
-  sync: new Set(['--dry-run', '--pull-first', '--check-only']),
+  sync: new Set(['--dry-run', '--check-only']),
   doctor: new Set(['--strict']),
-  skills: new Set(['list', 'verify', 'sync', 'install', 'rollback']),
+  skills: new Set(['list', 'verify', 'install', 'rollback']),
   permissions: new Set(['status', 'backup']),
   health: new Set([]),
   snapshot: new Set([]),
@@ -113,4 +113,4 @@ function raizes() {
   }
 }
 
-module.exports = { existe, executar, ultimoSync, raizes, syncDesligado, repoRoot }
+module.exports = { existe, executar, validar, ultimoSync, raizes, syncDesligado, repoRoot, SCRIPTS, ARGS_OK }

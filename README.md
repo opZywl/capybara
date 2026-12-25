@@ -313,7 +313,7 @@ Run it once for each folder and click **Verificar**.
 The box icon runs capybara's commands without opening the terminal.
 
 - **diagnóstico e manutenção** (diagnostics and maintenance): checks the installation, shows the widget's errors and Claude's permissions, and updates capybara.
-- **skills:** lists and checks the skills.
+- **skills:** lists, checks and installs the skills in Claude Code.
 - **buscar** (search): looks for a term in every memory on this PC.
 - **pastas do sync** (sync folders): the folders where your projects are.
 
@@ -623,7 +623,7 @@ Still stuck? The box icon has **diagnóstico e manutenção**, with **Erros do w
 ## Update and remove
 **The widget:** close it with **Sair** (quit) in the tray and run `.\capybara.cmd`. It downloads the new version before opening. The desktop shortcut only opens the widget; it does not update it. If you installed it with `--build`, use `.\capybara.cmd --build`: otherwise the shortcut and Windows startup keep opening the old program. If the widget does not open after that, delete the `widget\node_modules` folder and run it again.
 
-**The skills:** `.\capybara.cmd` already downloads the new version. After it, run `.\skills.cmd install`. If you do not use the widget, download with `git pull --rebase --autostash`. Whatever you changed in `commands/` and `agents/` stays. With the plugin, run `/plugin marketplace update opzywl` and start another Claude Code session.
+**The skills:** `.\capybara.cmd` already downloads the new version. After it, open **skills** in the box icon and click **Instalar skills** (install skills), or run `.\skills.cmd install`. If you do not use the widget, download with `git pull --rebase --autostash`. Whatever you changed in `commands/` and `agents/` stays. With the plugin, run `/plugin marketplace update opzywl` and start another Claude Code session.
 
 **The account manager:** in the capybara folder, with [automatic switching off](#automatic-switching):
 

@@ -311,7 +311,7 @@ Rode uma vez para cada pasta e clique em **Verificar**.
 O ícone da caixa roda os comandos do capybara sem abrir o terminal.
 
 - **diagnóstico e manutenção:** confere a instalação, mostra os erros do widget e as permissões do Claude, e atualiza o capybara.
-- **skills:** lista e confere as skills.
+- **skills:** lista, confere e instala as skills no Claude Code.
 - **buscar:** procura um termo em todas as memórias deste PC.
 - **pastas do sync:** as pastas onde ficam os seus projetos.
 
@@ -621,7 +621,7 @@ Não achou? O ícone da caixa tem **diagnóstico e manutenção**, com **Erros d
 ## Atualizar e remover
 **O widget:** feche pelo **Sair** da bandeja e rode `.\capybara.cmd`. Ele baixa a versão nova antes de abrir. O atalho da área de trabalho só abre, não atualiza. Se você instalou com `--build`, use `.\capybara.cmd --build`: sem isso, o atalho e o início do Windows continuam abrindo o programa antigo. Se o widget não abrir depois disso, apague a pasta `widget\node_modules` e rode de novo.
 
-**As skills:** o `.\capybara.cmd` já baixa a versão nova. Depois dele, rode `.\skills.cmd install`. Se você não usa o widget, baixe com `git pull --rebase --autostash`. O que você mudou em `commands/` e `agents/` continua lá. Com o plugin, rode `/plugin marketplace update opzywl` e abra outra sessão do Claude Code.
+**As skills:** o `.\capybara.cmd` já baixa a versão nova. Depois dele, abra **skills** no ícone da caixa e clique em **Instalar skills**, ou rode `.\skills.cmd install`. Se você não usa o widget, baixe com `git pull --rebase --autostash`. O que você mudou em `commands/` e `agents/` continua lá. Com o plugin, rode `/plugin marketplace update opzywl` e abra outra sessão do Claude Code.
 
 **O gerenciador de contas:** na pasta do capybara, com a [troca automática desligada](#troca-automática):
 
