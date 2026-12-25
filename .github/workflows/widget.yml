@@ -17,6 +17,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
+        shell: bash
         working-directory: widget
     steps:
       - uses: actions/checkout@v7
@@ -56,8 +57,10 @@ jobs:
           npm run test:swap-cache
           npm run test:swap-custo
 
-      - name: Aquecimento pelo claude.cmd
-        run: npm run test:renew-cmd
+      - name: Aquecimento
+        run: |
+          npm run test:renew
+          npm run test:renew-cmd
 
       - name: Ordem da atividade em tempo real
         run: npm run test:log
@@ -76,6 +79,9 @@ jobs:
 
       - name: Fechar esconde na bandeja
         run: npm run test:bandeja
+
+      - name: Uma troca automatica por vez
+        run: npm run test:auto
 
       - name: Pull em repositorios descartaveis
         run: |

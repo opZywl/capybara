@@ -67,6 +67,17 @@ const icone = pkg.build.win && pkg.build.win.icon
 check('o icone do executavel esta no pacote e no disco', !!icone && cobre(icone) && fs.existsSync(path.join(ROOT, icone)), String(icone))
 check('o main apontado no package.json entra', cobre(pkg.main), pkg.main)
 
+const testes = Object.keys(pkg.scripts).filter((s) => s.startsWith('test:'))
+const semComando = fs
+  .readdirSync(__dirname)
+  .filter((f) => f.endsWith('.js') && f !== 'casa-falsa.js' && !testes.some((t) => pkg.scripts[t].endsWith(`test/${f}`)))
+check('todo arquivo de teste tem um comando no package.json', !semComando.length, semComando.join(', ') || 'nenhum de fora')
+const workflow = fs.readFileSync(path.join(ROOT, '..', '.github', 'workflows', 'widget.yml'), 'utf8')
+for (const [onde, texto] of [['npm test', pkg.scripts.test], ['GitHub Actions', workflow]]) {
+  const fora = testes.filter((t) => !new RegExp(`npm run ${t}(?![\\w-])`).test(texto))
+  check(`${onde} roda todos os testes`, !fora.length, fora.join(', ') || 'nenhum de fora')
+}
+
 console.log(results.join('\n'))
 const falhas = results.filter((r) => r.startsWith('FALHOU')).length
 console.log(`\n${results.length - falhas}/${results.length} passaram`)
