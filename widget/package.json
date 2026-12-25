@@ -32,8 +32,8 @@
   "author": "Vitória Silva — Data System",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^42.8.0",
-    "electron-builder": "^26.15.3"
+    "electron": "^42.11.18",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.opzywl.capybara",
