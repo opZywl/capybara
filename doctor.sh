@@ -84,7 +84,7 @@ done
 version="$(python - <<'PY'
 import json, pathlib
 root = pathlib.Path('.')
-files = ['package.json','.codex-plugin/plugin.json','.claude-plugin/plugin.json','.cursor-plugin/plugin.json','gemini-extension.json']
+files = ['package.json','.codex-plugin/plugin.json','.cursor-plugin/plugin.json','gemini-extension.json']
 versions = [json.load(open(root / f, encoding='utf-8'))['version'] for f in files]
 print(versions[0] if len(set(versions)) == 1 else 'MISMATCH:' + ','.join(versions))
 PY

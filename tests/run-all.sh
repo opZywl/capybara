@@ -6,6 +6,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TESTS=(
     "test-encoding.sh"
     "test-skills.sh"
+    "test-hooks.sh"
     "test-gitignore-policy.sh"
     "test-doctor.sh"
     "test-pre-commit.sh"

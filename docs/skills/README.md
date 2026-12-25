@@ -69,6 +69,5 @@ Os comandos `/cap-*` juntam skills que costumam andar juntas. A lista esta em [c
 ## Detalhes desta biblioteca
 
 - **Prefixo `capybara-`** em todos os nomes: evita colisao com skills de outros plugins instalados
-- **Variavel `CAPYBARA_PLUGIN_ROOT`**, com fallback automatico para `CLAUDE_PLUGIN_ROOT`
 - **Marketplace `opzywl`**
 - **Licenca**: os textos originais e o aviso MIT deles ficam em [vendor/superpowers/](../../vendor/superpowers/)

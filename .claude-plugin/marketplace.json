@@ -9,7 +9,6 @@
     {
       "name": "capybara",
       "description": "Skills (brainstorming, gitignore-hygiene, writing-plans, TDD, debugging, code review, git-worktrees, subagent-driven-development, etc.) + hooks SessionStart + backup das memorias. As skills entram sozinhas, no inicio de cada sessao.",
-      "version": "2.0.0",
       "source": "./",
       "author": {
         "name": "Lucas Lima / opZywl",

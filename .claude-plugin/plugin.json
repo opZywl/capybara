@@ -1,7 +1,6 @@
 {
   "name": "capybara",
   "description": "Plugin capybara para Claude Code/Cursor: skills (brainstorming, gitignore-hygiene, writing-plans, subagent-driven-development, TDD, systematic-debugging, code review, git-worktrees, ...), hooks SessionStart, comandos de barra e backup das memorias. As skills entram sozinhas, no inicio de cada sessao.",
-  "version": "2.0.0",
   "author": {
     "name": "Lucas Lima / opZywl",
     "url": "https://github.com/opZywl"
@@ -22,5 +21,6 @@
     "git-worktrees",
     "workflow",
     "pt-br"
-  ]
+  ],
+  "hooks": "./agent-hooks/hooks.json"
 }

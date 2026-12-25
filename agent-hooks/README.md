@@ -18,7 +18,7 @@ Pasta dedicada a **hooks consumidos pelo agente** (Claude Code, Cursor). Separad
 
 ```
 inicio de sessao → matcher (startup|clear|compact) bate
-  → ${CAPYBARA_PLUGIN_ROOT}/agent-hooks/run-hook.cmd session-start
+  → ${CLAUDE_PLUGIN_ROOT}/agent-hooks/run-hook.cmd session-start
   → bash agent-hooks/session-start
   → JSON com using-capybara escapado → injetado no contexto inicial do agente
 ```
@@ -29,7 +29,7 @@ A skill `capybara-using-capybara` ensina o agente a invocar as outras skills do 
 
 ```
 fim de sessao (matcher .*) →
-  → ${CAPYBARA_PLUGIN_ROOT}/agent-hooks/run-hook.cmd session-end
+  → ${CLAUDE_PLUGIN_ROOT}/agent-hooks/run-hook.cmd session-end
   → bash agent-hooks/session-end
   → fork em background: sync.cmd --background
   → memorias desligadas neste PC: para aqui
@@ -38,15 +38,15 @@ fim de sessao (matcher .*) →
 
 Async — nao bloqueia o fechamento. Logs em `logs/session-end.log` (gitignored, per-maquina). Se push falhar (conflito remoto), commit local fica retry automatico na proxima execucao.
 
-Substitui o `install-hook.cmd` legado (que so cuidava do SessionEnd via `~/.claude/settings.json`). Esse novo hook eh per-plugin, ativa quando o plugin capybara estiver instalado.
+Quem usa a pasta do capybara, sem o plugin, tem o mesmo envio pelo `install-hook.cmd`, que grava o SessionEnd no `~/.claude/settings.json`.
 
 ## Como ativar
 
 Tres caminhos:
 
 1. **Plugin** (recomendado): `/plugin marketplace add opZywl/capybara` + `/plugin install capybara@opzywl`. Os hooks deste diretorio sao registrados automaticamente.
-2. **Projeto-local sem plugin**: rodar Claude Code de dentro da pasta do capybara e ele descobre os manifests.
-3. **Global por usuario**: `skills.cmd install` (ou copia manual de `session-start`/`run-hook.cmd`/`hooks.json` pra `~/.claude/hooks/`).
+2. **So numa sessao, sem instalar**: `claude --plugin-dir <pasta do capybara>`.
+3. **Global por usuario**: `skills.cmd install`, que grava o SessionStart no `~/.claude/settings.json`.
 
 ## Sem hook? Skills ainda funcionam
 
@@ -56,9 +56,9 @@ O hook eh **conveniencia** — sem ele, voce invoca skills via:
 - Slash command: `/capybara-brainstorming`
 - Pedido textual: `"usa a skill capybara-systematic-debugging"`
 
-## Variavel CAPYBARA_PLUGIN_ROOT
+## Variavel CLAUDE_PLUGIN_ROOT
 
-Os manifests usam `${CAPYBARA_PLUGIN_ROOT}` (nao `${CLAUDE_PLUGIN_ROOT}`) pra evitar colisao quando o user roda multiplos plugins. O valor eh definido pelo plugin runtime; fallback automatico se ausente.
+O `hooks.json` usa `${CLAUDE_PLUGIN_ROOT}`, a pasta onde o Claude Code instalou o plugin. Cada plugin recebe a sua, entao varios plugins convivem sem conflito. Quem aponta pro arquivo eh o campo `hooks` do `.claude-plugin/plugin.json`: sem ele o Claude Code so procura em `hooks/hooks.json`.
 
 ## Pra que serve a separacao hooks/ vs agent-hooks/
 
