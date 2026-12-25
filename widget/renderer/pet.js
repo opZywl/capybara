@@ -868,10 +868,25 @@ el('log-head').addEventListener('click', () => {
 })
 
 const PAINEIS = ['settings-open', 'swap-open', 'git-open', 'capy-open']
+let painelGuardado = null
 function abrePainel(painel) {
+  painelGuardado = null
   document.body.classList.remove('collapsed', ...PAINEIS)
   document.body.classList.add(painel)
   closeCtx()
+}
+function alternaCompacto() {
+  const b = document.body.classList
+  closeCtx()
+  if (b.toggle('collapsed')) {
+    painelGuardado = PAINEIS.find((p) => b.contains(p)) || null
+    b.remove(...PAINEIS)
+  } else if (painelGuardado) {
+    b.add(painelGuardado)
+    painelGuardado = null
+  }
+  aplicaCena(estadoAtual, atividadeAtual)
+  fitSize()
 }
 
 // painel dos comandos do capybara
@@ -1522,7 +1537,7 @@ function applySwapState(s) {
   el('set-swap-state').textContent = !s.present ? 'não instalado' : vazio && !auto.running ? 'nenhuma conta' : detail
   el('sw-fora').hidden = !(auto.running && (!auto.mine || !auto.saidaAoVivo))
   el('sw-auto-x').textContent = `${Math.round(Number(cfg('autoswitch.threshold', 90)))}% ›`
-  if (!document.body.classList.contains('swap-open')) fillSwapSettings()
+  if (!document.body.classList.contains('swap-open') && painelGuardado !== 'swap-open') fillSwapSettings()
   el('sw-versao').textContent = s.versao ? `${s.versao} ›` : '›'
   el('sw-versao-txt').textContent = s.versao || '—'
   renderSwapAccounts()
@@ -1975,8 +1990,7 @@ document.addEventListener('keydown', (e) => {
     clearSaveDirty()
     return fitSize()
   }
-  b.classList.toggle('collapsed')
-  fitSize()
+  alternaCompacto()
 })
 
 el('close').addEventListener('click', () => window.api.quit())
@@ -2214,17 +2228,9 @@ async function saveSwapConfig() {
 el('sw-cfg-save').addEventListener('click', saveSwapConfig)
 el('sw-cfg-save2').addEventListener('click', saveSwapConfig)
 
-el('min').addEventListener('click', () => {
-  document.body.classList.toggle('collapsed')
-  aplicaCena(estadoAtual, atividadeAtual)
-  fitSize()
-})
+el('min').addEventListener('click', alternaCompacto)
 // double-click the pet to collapse / expand
-el('pet').addEventListener('dblclick', () => {
-  document.body.classList.toggle('collapsed')
-  aplicaCena(estadoAtual, atividadeAtual)
-  fitSize()
-})
+el('pet').addEventListener('dblclick', alternaCompacto)
 
 // poke the pet -> bouncy squish + hearts
 el('pet').addEventListener('click', () => pokePet())

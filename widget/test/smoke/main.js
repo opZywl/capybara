@@ -1501,6 +1501,52 @@ app.whenReady().then(async () => {
   }
   check(`abrir um painel fecha o que estava aberto (${empilhados.join('; ') || 'nos dois sentidos'})`, !empilhados.length)
 
+  const compacta = {
+    'no botao': () => clica('min'),
+    'com dois cliques na capivara': () => js(`document.getElementById('pet').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); true`),
+  }
+  const aperta = (tecla) => js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${tecla}' })); true`)
+  for (const [como, compactar] of Object.entries(compacta)) {
+    const passos = []
+    for (const [painel, botao] of Object.entries(BOTOES)) {
+      await clica(botao)
+      const botaoDeCompactar = await visivel('min')
+      await compactar()
+      const pequeno = await aVista()
+      await clica('min')
+      const volta = await aVista()
+      if (!botaoDeCompactar || pequeno !== 'mini' || volta !== painel) passos.push(`${painel}: ${botaoDeCompactar ? '' : 'sem botao, '}compacto mostra ${pequeno}, expandido mostra ${volta}`)
+      await telaInicial()
+    }
+    check(`compactar ${como} guarda o painel aberto e expandir devolve (${passos.join('; ') || 'os quatro'})`, !passos.length)
+  }
+  await usaEstado(FAKE_STATE)
+  await js(`openSwap('settings', 'auto')`)
+  await waitFor(() => js(`!swapBusy`))
+  await js(`document.getElementById('sw-threshold').value = '71'; document.getElementById('sw-add-alias').value = 'nova'; true`)
+  await clica('min')
+  await js(`pollSwap()`)
+  await clica('min')
+  const guardado = await campos('sw-threshold', 'sw-add-alias')
+  check('o que a pessoa digitou nas contas continua la, na mesma tela', guardado === '71|nova' && (await js(`swapView`)) === 'auto' && (await aVista()) === 'swap')
+  await clica('sw-close')
+  check('fechar o painel que voltou leva pra onde levava antes', (await aVista()) === 'settings')
+  await js(`document.getElementById('set-t1').value = '63'; document.getElementById('set-t1').dispatchEvent(new Event('input')); true`)
+  await clica('min')
+  await aperta('Escape')
+  check(
+    'configuracoes: expandir com Esc traz o painel com o numero digitado e o Salvar aceso',
+    (await aVista()) === 'settings' && (await campos('set-t1')) === '63' && (await js(`document.getElementById('set-save').classList.contains('dirty')`)),
+  )
+  await clica('min')
+  await clica('gitbtn')
+  const trocou = await aVista()
+  await clica('git-close')
+  await clica('min')
+  await clica('min')
+  check('abrir outro painel a partir do compacto esquece o guardado', trocou === 'git' && (await aVista()) === 'content')
+  await telaInicial()
+
   check(
     'clique no #min colapsa o widget',
     await js(`document.getElementById('min').click(); document.body.classList.contains('collapsed')`),

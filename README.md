@@ -113,7 +113,7 @@ That's it. Keep using Claude Code as usual.
 3. **Accounts and automatic switching.** Green while switching is on.
 4. **Settings.**
 5. Opens the usage page on Claude's website.
-6. Makes the widget compact. The same button undoes it.
+6. Makes the widget compact. The same button undoes it and brings back the panel that was open.
 7. Hides it in the tray, next to the clock. If you cannot see the icon there, click the small **^** arrow.
 8. Closes it. By default, it just goes to the tray.
 

@@ -6,6 +6,12 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: compactar com um painel aberto
+
+- O painel ficava espremido na janela pequena. Agora ele some e volta igual
+  quando você expande, com o que você já tinha digitado.
+- O botão de compactar também aparece nas configurações.
+
 ### Corrigido: um painel por vez
 
 - Abrir repositórios, contas ou configurações com o painel de comandos aberto

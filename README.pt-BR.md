@@ -111,7 +111,7 @@ Pronto. Continue usando o Claude Code normalmente.
 3. **Contas e troca automática.** Fica verde com a troca ligada.
 4. **Configurações.**
 5. Abre a página de uso no site do Claude.
-6. Deixa o widget compacto. O mesmo botão desfaz.
+6. Deixa o widget compacto. O mesmo botão desfaz e traz de volta o painel que estava aberto.
 7. Esconde na bandeja, ao lado do relógio. Se o ícone não aparecer ali, clique na setinha **^**.
 8. Fecha. Por padrão, ele só vai para a bandeja.
 
