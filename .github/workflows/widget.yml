@@ -2,12 +2,15 @@ name: widget
 
 on:
   push:
+    branches: [main]
     paths:
       - 'widget/**'
       - '.github/workflows/widget.yml'
   pull_request:
     paths:
       - 'widget/**'
+      - '.github/workflows/widget.yml'
+  workflow_dispatch:
 
 jobs:
   testes:
