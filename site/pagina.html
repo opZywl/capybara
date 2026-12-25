@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{titulo}}</title>
+<meta name="description" content="{{descricao}}">
+<meta name="theme-color" content="#0c0c0d">
+<link rel="canonical" href="{{url}}{{pasta}}">
+<link rel="alternate" hreflang="en" href="{{url}}">
+<link rel="alternate" hreflang="pt-BR" href="{{url}}pt-BR/">
+<link rel="alternate" hreflang="x-default" href="{{url}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="capybara">
+<meta property="og:title" content="{{titulo}}">
+<meta property="og:description" content="{{descricao}}">
+<meta property="og:url" content="{{url}}{{pasta}}">
+<meta property="og:image" content="{{url}}social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="{{ogLocale}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{base}}icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{base}}jersey.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{base}}site.css">
+<script>
+try {
+  const ingles = document.documentElement.lang === 'en'
+  if (ingles && document.referrer.endsWith('/pt-BR/')) localStorage.setItem('capybara-idioma', 'en')
+  const escolha = localStorage.getItem('capybara-idioma')
+  if (ingles && (escolha === 'pt-BR' || (!escolha && /^pt/i.test(navigator.language)))) location.replace('pt-BR/' + location.hash)
+} catch {}
+</script>
+<script type="module" src="{{base}}site.mjs"></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">{{pular}}</a>
+
+<div class="inicio">
+  {{desenho:ceu}}
+  <header class="largura">
+    <a class="marca" href="./" aria-label="capybara">{{desenho:oculos}}</a>
+    <nav aria-label="{{menu}}">
+      <a class="secao" href="#capybara">{{menuCapivara}}</a>
+      <a class="secao" href="#accounts">{{menuContas}}</a>
+      <a class="secao" href="#install">{{menuInstalar}}</a>
+      <a href="{{codigoUrl}}">GitHub</a>
+      <a id="idioma" href="{{outra}}" hreflang="{{outraLang}}" lang="{{outraLang}}">{{outraNome}}</a>
+    </nav>
+  </header>
+  <div class="palco">
+    <div class="apresenta">
+      <h1><span class="oculto">capybara</span>{{desenho:nome}}</h1>
+      <p>{{frase}}</p>
+      <div class="acoes">
+        <a class="botao" href="#install">{{instalar}}</a>
+        <a class="botao calmo" href="{{codigoUrl}}">{{codigo}}</a>
+      </div>
+    </div>
+    <div class="tela">
+      <div class="capivara">{{desenho:trabalhando}}<p class="legenda">{{trabalhando}}</p></div>
+      <div class="demo" style="background-image:url({{base}}{{demoParada}})">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="{{base}}{{demoParada}}">
+          <img src="{{base}}{{demo}}" alt="{{demoAlt}}" width="1280" height="800" loading="lazy" decoding="async" fetchpriority="low">
+        </picture>
+        <button id="pausa" type="button" aria-label="{{pausar}}" data-tocar="{{tocar}}" data-pausar="{{pausar}}" hidden></button>
+      </div>
+    </div>
+    <div class="chao">{{desenho:moita}}<p>{{demoNota}}</p></div>
+  </div>
+</div>
+
+<main id="conteudo">
+  <section id="capybara" class="largura">
+    <fieldset>
+      <legend class="oculto">{{usoLegenda}}</legend>
+      <div class="uso">
+        <h2>{{usoTitulo}}</h2>
+        <p>{{usoTexto}}</p>
+        <input type="radio" name="uso" id="uso5" value="5">
+        <input type="radio" name="uso" id="uso40" value="40">
+        <input type="radio" name="uso" id="uso85" value="85" checked>
+        <input type="radio" name="uso" id="uso90" value="90">
+        <input type="radio" name="uso" id="uso100" value="100">
+        <div class="trilho" aria-hidden="true">
+          <div class="anda">
+            <div class="m5">{{desenho:festa}}</div>
+            <div class="m40">{{desenho:boiando}}</div>
+            <div class="m85">{{desenho:trocar}}</div>
+            <div class="m90">{{desenho:fogo}}</div>
+            <div class="m100">{{desenho:chuva}}</div>
+          </div>
+          <div class="barra"><i></i></div>
+        </div>
+        <div class="paradas">
+          <label for="uso5">5%</label>
+          <label for="uso40">40%</label>
+          <label for="uso85">85%</label>
+          <label for="uso90">90%</label>
+          <label for="uso100">100%</label>
+        </div>
+        <div class="momento" aria-live="polite">
+          <div class="m5"><h3>{{uso5}}</h3><p>{{uso5Texto}}</p></div>
+          <div class="m40"><h3>{{uso40}}</h3><p>{{uso40Texto}}</p></div>
+          <div class="m85"><h3>{{uso85}}</h3><p>{{uso85Texto}}</p></div>
+          <div class="m90"><h3>{{uso90}}</h3><p>{{uso90Texto}}</p></div>
+          <div class="m100"><h3>{{uso100}}</h3><p>{{uso100Texto}}</p></div>
+        </div>
+      </div>
+    </fieldset>
+  </section>
+
+  <section id="accounts" class="terra">
+    <div class="largura">
+      <div class="fala">
+        <h2>{{contasTitulo}}</h2>
+        <p>{{contasTexto}}</p>
+        <p>{{contasClique}}</p>
+        <p>{{contasUma}}</p>
+      </div>
+      <div class="quadro"><img src="{{base}}accounts.webp" alt="{{contasAlt}}" width="800" height="880" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section id="repositories" class="largura">
+    <div class="repos">
+      <h2>{{repositoriosTitulo}}</h2>
+      <p>{{repositoriosTexto}}</p>
+    </div>
+    <div class="quadro"><img src="{{base}}repositories.webp" alt="{{repositoriosAlt}}" width="800" height="880" loading="lazy"></div>
+    <div class="compacto">
+      <h3>{{compactoTitulo}}</h3>
+      <p>{{compactoTexto}}</p>
+      <div class="quadro"><img src="{{base}}compact.webp" alt="{{compactoAlt}}" width="1360" height="598" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section id="more" class="largura">
+    <h2>{{maisTitulo}}</h2>
+    <div class="skills">
+      <h3>{{skillsTitulo}}</h3>
+      <p>{{skillsTexto}}</p>
+      <dl>
+        <dt>/cap-start</dt><dd>{{capStart}}</dd>
+        <dt>/cap-fix</dt><dd>{{capFix}}</dd>
+        <dt>/cap-review</dt><dd>{{capReview}}</dd>
+        <dt>/cap-finish</dt><dd>{{capFinish}}</dd>
+      </dl>
+      <p>{{pluginTexto}}</p>
+      <div class="terminal"><pre id="linhas-plugin">{{pluginComandos}}</pre><button class="copiar" type="button" aria-describedby="linhas-plugin" data-pronto="{{copiado}}" data-falha="{{copiarFalha}}" hidden>{{copiar}}</button></div>
+      <p>{{pluginNota}}</p>
+    </div>
+    <div class="memorias">
+      <h3>{{memoriasTitulo}}</h3>
+      <p>{{memoriasTexto}}</p>
+      <p><a href="{{memoriasUrl}}">{{memoriasLink}}</a></p>
+    </div>
+    <div class="horizonte">{{desenho:varinha}}</div>
+  </section>
+
+  <section id="install" class="terra">
+    <div class="largura">
+      <p class="legenda">{{executando}}</p>
+      <h2>{{instalarTitulo}}</h2>
+      <div class="precisa">
+        <h3>{{requisitosTitulo}}</h3>
+        <ul>
+          <li>{{requisitoWindows}}</li>
+          <li>{{requisitoClaude}}</li>
+          <li>{{requisitoGit}}</li>
+          <li>{{requisitoNode}}</li>
+          <li>{{requisitoPython}}</li>
+        </ul>
+        <p>{{faltaTexto}}</p>
+        <div class="terminal"><pre id="linhas-falta">{{faltaComandos}}</pre><button class="copiar" type="button" aria-describedby="linhas-falta" data-pronto="{{copiado}}" data-falha="{{copiarFalha}}" hidden>{{copiar}}</button></div>
+      </div>
+      <div class="roda">
+        <p>{{rodarTexto}}</p>
+        <div class="terminal"><pre id="linhas-rodar">{{rodarComandos}}</pre><button class="copiar" type="button" aria-describedby="linhas-rodar" data-pronto="{{copiado}}" data-falha="{{copiarFalha}}" hidden>{{copiar}}</button></div>
+        <p>{{rodarNota}}</p>
+        <p>{{depoisTexto}} <a href="{{depoisUrl}}">{{depoisLink}}</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="largura">
+      <h2>{{segurancaTitulo}}</h2>
+      <div class="seguranca">
+        <dl>
+          <div><dt>{{rede}}</dt><dd>{{redeTexto}}</dd></div>
+          <div><dt>{{projetos}}</dt><dd>{{projetosTexto}}</dd></div>
+          <div><dt>{{logins}}</dt><dd>{{loginsTexto}}</dd></div>
+          <div><dt>{{contasSuas}}</dt><dd>{{contasSuasTexto}}</dd></div>
+        </dl>
+        <p><a href="{{segurancaUrl}}">{{segurancaLink}}</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="paisagem largura" aria-hidden="true"><div class="noite">{{desenho:noite}}</div><div class="dia">{{desenho:dia}}</div></div>
+<footer class="terra">
+  <div class="largura">
+    <div>
+      <p class="legenda">{{paisagem}}</p>
+      <p>{{feito}} <a href="https://lucas-lima.xyz">lucas-lima.xyz</a></p>
+    </div>
+    <div>
+      <ul>
+        <li><a href="{{guiaUrl}}">{{guia}}</a></li>
+        <li><a href="{{problemaUrl}}">{{problema}}</a></li>
+        <li><a href="{{licencaUrl}}">{{licenca}}</a></li>
+      </ul>
+      <p>{{marcas}}</p>
+    </div>
+  </div>
+</footer>
+<p id="aviso" class="oculto" role="status"></p>
+</body>
+</html>
