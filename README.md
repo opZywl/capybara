@@ -357,10 +357,13 @@ Skills are instructions that Claude Code opens by itself when the subject matche
 
 Choose **one** of the two ways to install. If you do both, everything shows up twice.
 
-**As a plugin.** It touches nothing else on the computer, and you do not even need to download capybara. In Claude Code:
+**As a plugin.** It touches nothing else on the computer, and you do not even need to download capybara. In Claude Code, run one at a time:
 
 ```text
 /plugin marketplace add opZywl/capybara
+```
+
+```text
 /plugin install capybara@opzywl
 ```
 

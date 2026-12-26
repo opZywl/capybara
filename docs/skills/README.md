@@ -39,9 +39,11 @@ Ou perguntar diretamente: _"usa a skill `capybara-systematic-debugging` pra reso
 
 Dois caminhos. Escolha um so, pra nao carregar tudo em dobro:
 
-1. **Plugin**, de dentro do Claude Code:
+1. **Plugin**, de dentro do Claude Code, um comando de cada vez:
    ```
    /plugin marketplace add opZywl/capybara
+   ```
+   ```
    /plugin install capybara@opzywl
    ```
 2. **Global por usuario**: `skills.cmd install`, na pasta do capybara. Copia as skills, os agents e os comandos pra `~/.claude` e liga o hook SessionStart.

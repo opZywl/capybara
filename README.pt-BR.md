@@ -355,10 +355,13 @@ Skills são instruções que o Claude Code abre sozinho quando o assunto combina
 
 Escolha **uma** das duas formas de instalar. As duas juntas deixam tudo repetido.
 
-**Como plugin.** Não mexe em mais nada no computador, e nem precisa baixar o capybara. No Claude Code:
+**Como plugin.** Não mexe em mais nada no computador, e nem precisa baixar o capybara. No Claude Code, rode um de cada vez:
 
 ```text
 /plugin marketplace add opZywl/capybara
+```
+
+```text
 /plugin install capybara@opzywl
 ```
 
