@@ -42,7 +42,7 @@ if [[ "$GRANT_ALL" == "1" ]]; then
     bash "${REPO_ROOT}/permissions.sh" grant-all || echo "permissions grant-all falhou (continuando)"
 else
     echo
-    echo "=== 3/5 permissions (pulado — passe --grant-all pra ativar bypassPermissions) ==="
+    echo "=== 3/5 permissions (pulado: o Claude Code continua pedindo aprovacao) ==="
 fi
 
 echo
@@ -59,6 +59,3 @@ bash "${REPO_ROOT}/status.sh"
 
 echo
 echo "Bootstrap completo."
-if [[ "$GRANT_ALL" == "0" ]]; then
-    echo "Pra liberar todas permissoes do Claude/Cursor/Codex/Gemini/Copilot (sem prompts), rode: bash permissions.sh grant-all"
-fi

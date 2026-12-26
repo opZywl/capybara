@@ -43,7 +43,7 @@ if ($grantAll) {
     if ($LASTEXITCODE -ne 0) { Write-Host "permissions grant-all falhou (continuando)" -ForegroundColor Yellow }
 } else {
     Write-Host ""
-    Write-Host "=== 3/5 permissions (pulado: passe --grant-all pra ativar bypassPermissions) ===" -ForegroundColor DarkGray
+    Write-Host "=== 3/5 permissions (pulado: o Claude Code continua pedindo aprovacao) ===" -ForegroundColor DarkGray
 }
 
 Write-Host ""
@@ -60,6 +60,3 @@ Write-Host "=== 5/5 status ===" -ForegroundColor Cyan
 
 Write-Host ""
 Write-Host "Bootstrap completo." -ForegroundColor Green
-if (-not $grantAll) {
-    Write-Host "Pra liberar todas permissoes do Claude/Cursor/Codex/Gemini/Copilot (sem prompts), rode: permissions.cmd grant-all" -ForegroundColor DarkGray
-}

@@ -111,7 +111,7 @@ Write-Host "  tests\run-all.cmd          roda todos os testes localmente"
 Write-Host "  .github\workflows\         CI: JSON/frontmatter/secrets/encoding"
 Write-Host ""
 
-exit 0
-
-Write-Host "Doc completa: SETUP.md  |  Overview projetos: CLAUDE.md  |  Front-page: README.md" -ForegroundColor DarkGray
+Write-Host "Passo a passo: README.md  |  Todos os detalhes: SETUP.md" -ForegroundColor DarkGray
 Write-Host ""
+
+exit 0
