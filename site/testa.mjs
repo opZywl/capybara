@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Script } from 'node:vm'
 import './monta.mjs'
 import { idiomas, url } from './textos.mjs'
 
@@ -32,6 +34,35 @@ function tamanho(arquivo) {
   return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]
 }
 
+function inteiro(arquivo) {
+  const b = readFileSync(arquivo)
+  if (arquivo.endsWith('.webp')) return b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(4) + 8 === b.length
+  if (arquivo.endsWith('.woff2')) return b.toString('latin1', 0, 4) === 'wOF2' && b.readUInt32BE(8) === b.length
+  if (arquivo.endsWith('.png')) return b.length > 20 && b.toString('latin1', b.length - 8, b.length - 4) === 'IEND'
+  return b.length > 0
+}
+
+const erroDe = (codigo) => {
+  try {
+    new Script(codigo)
+  } catch (erro) {
+    return erro.message
+  }
+}
+
+function foraDoPar(html) {
+  const abertas = []
+  const sozinhas = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/
+  const limpo = html.replace(/<!--[\s\S]*?-->/g, '').replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/g, '$1$3')
+  for (const [, fecha, tag, resto] of limpo.matchAll(/<(\/?)([a-z][a-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
+    if (fecha) {
+      const aberta = abertas.pop()
+      if (aberta !== tag) return [`</${tag}> fecha <${aberta ?? 'nada'}>`]
+    } else if (!sozinhas.test(tag) && !resto.endsWith('/')) abertas.push(tag)
+  }
+  return abertas.map((tag) => `<${tag}> sem fechar`)
+}
+
 function leTags(html) {
   return [...html.matchAll(/<([a-z][a-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/g)].map(([, tag, resto]) => ({
     tag,
@@ -44,6 +75,9 @@ nenhum('mesmas chaves de texto nos dois idiomas', [
   ...chaves.en.filter((chave) => !chaves['pt-BR'].includes(chave)).map((chave) => `falta ${chave} em pt-BR`),
   ...chaves['pt-BR'].filter((chave) => !chaves.en.includes(chave)).map((chave) => `falta ${chave} em en`)
 ])
+nenhum('nenhum texto vazio', Object.entries(idiomas).flatMap(([idioma, textos]) => Object.keys(textos).filter((chave) => !textos[chave].trim() && !['pasta', 'base'].includes(chave)).map((chave) => `${chave} em ${idioma}`)))
+nenhum('todo desenho esta inteiro', readdirSync(join(raiz, 'site', 'desenhos')).filter((nome) => !/^<svg [\s\S]*<(path|rect)\b[\s\S]*<\/svg>$/.test(le('site', 'desenhos', nome).trim())))
+nenhum('todo arquivo publicado esta inteiro', [...publicados].filter((nome) => /\.\w+$/.test(nome) && !inteiro(dentro(nome))))
 
 const paginas = {}
 for (const [idioma, textos] of Object.entries(idiomas)) {
@@ -57,7 +91,15 @@ const css = readFileSync(dentro('site.css'), 'utf8')
 const usadosNoCss = [...css.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((m) => m[1])
 nenhum('css: so usa arquivo do proprio site', [...usadosNoCss.filter((alvo) => !publicados.has(alvo)), ...(css.match(/@import[^;]*/g) ?? [])])
 
+const regras = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/"[^"]*"|'[^']*'/g, '')
+let abertas = 0
+const sobra = [...regras].some((letra) => (abertas += letra === '{' ? 1 : letra === '}' ? -1 : 0) < 0)
+check('css: tem regras e toda chave fecha', regras.includes('{') && !sobra && !abertas, abertas && `faltam ${abertas}`)
+
 const js = readFileSync(dentro('site.mjs'), 'utf8')
+const doNode = spawnSync(process.execPath, ['--check', dentro('site.mjs')], { encoding: 'utf8' })
+check('js: sem erro de sintaxe', doNode.status === 0, doNode.stderr.match(/^\w*Error: .*/m)?.[0])
+const seletores = [...js.matchAll(/(?:acha|querySelectorAll)\('([^']+)'\)/g)].map((m) => m[1])
 nenhum('js: nao busca nada fora', js.match(/\bfetch\b|XMLHttpRequest|sendBeacon|WebSocket|\bimport\b|https?:\/\//g) ?? [])
 
 for (const [idioma, textos] of Object.entries(idiomas)) {
@@ -67,6 +109,13 @@ for (const [idioma, textos] of Object.entries(idiomas)) {
   const guia = le(guias[idioma])
 
   nenhum(`${idioma}: nenhum id repetido`, ids.filter((id, i) => ids.indexOf(id) !== i))
+  nenhum(`${idioma}: toda tag fecha`, foraDoPar(html))
+  nenhum(`${idioma}: script da pagina sem erro de sintaxe`, [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => erroDe(m[1])).filter(Boolean))
+
+  const classes = new Set(tags.flatMap((t) => (t.class ?? '').split(/\s+/)))
+  nenhum(`${idioma}: tudo que o js procura existe na pagina`, seletores.filter((seletor) => seletor.split(' ').some((parte) =>
+    parte.startsWith('#') ? !ids.includes(parte.slice(1)) : parte.startsWith('.') ? !classes.has(parte.slice(1)) : !de(parte).length
+  )))
 
   const internos = [
     ...de('a').map((t) => t.href),
@@ -96,6 +145,7 @@ for (const [idioma, textos] of Object.entries(idiomas)) {
   const link = (rel, hreflang) => de('link').find((t) => t.rel === rel && t.hreflang === hreflang)?.href
   const meta = (nome) => de('meta').find((t) => [t.name, t.property].includes(nome))?.content
   check(`${idioma}: lang, titulo e descricao`, de('html')[0].lang === idioma && html.includes(`<title>${textos.titulo}</title>`) && meta('description') === textos.descricao)
+  check(`${idioma}: titulo, texto e endereco ao compartilhar`, meta('og:title') === textos.titulo && meta('og:description') === textos.descricao && meta('og:url') === url + textos.pasta)
   check(`${idioma}: canonical e hreflang`, link('canonical') === url + textos.pasta && link('alternate', 'en') === url && link('alternate', 'pt-BR') === `${url}pt-BR/` && link('alternate', 'x-default') === url)
   const social = meta('og:image').replace(url, '')
   check(`${idioma}: imagem de compartilhamento`, publicados.has(social) && tamanho(dentro(social)).join() === [meta('og:image:width'), meta('og:image:height')].join(), meta('og:image'))
@@ -103,11 +153,25 @@ for (const [idioma, textos] of Object.entries(idiomas)) {
 
   check(`${idioma}: o ${guias[idioma]} leva para o site`, guia.includes(`href="${url}${textos.pasta}"`), url + textos.pasta)
 
+  const sufixo = idioma === 'en' ? '' : `.${idioma}`
+  nenhum(`${idioma}: a demonstracao esta no idioma da pagina`, internos.map((alvo) => posix.basename(alvo)).filter((nome) => nome.startsWith('demo') && ![`demo${sufixo}.webp`, `demo-parada${sufixo}.webp`].includes(nome)))
+  const saidas = de('a').map((t) => t.href).filter((alvo) => /^https?:/.test(alvo))
+  nenhum(`${idioma}: links do GitHub ficam neste repositorio e neste idioma`, saidas.filter((alvo) => alvo.startsWith('https://github.com/')).filter((alvo) => {
+    const doRepositorio = alvo === repositorio || ['/', '#'].includes(alvo.replace(repositorio, '')[0])
+    const outroGuia = Object.values(guias).some((nome) => nome !== guias[idioma] && alvo.includes(`/${nome}`))
+    return !doRepositorio || outroGuia || (idioma !== 'en' && alvo.endsWith('#readme'))
+  }))
+  check(`${idioma}: leva ao outro idioma`, de('a').some((t) => t.id === 'idioma' && t.hreflang && t.hreflang !== idioma && posix.join('/', textos.pasta, t.href) === posix.join('/', idiomas[t.hreflang]?.pasta ?? '?')))
+
   const comandos = [...html.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)].map((m) => semTags(m[1]))
   const doGuia = blocos(guia)
+  nenhum(`${idioma}: todo terminal tem o seu botao de copiar`, [...html.matchAll(/<pre\b([^>]*)>[\s\S]*?<\/pre>(<button class="copiar"[^>]*>[^<]+<\/button>)?/g)].filter(([, atributos, botao]) => {
+    const id = atributos.match(/ id="([^"]+)"/)?.[1]
+    return !id || !botao?.includes(`aria-describedby="${id}"`)
+  }).map(([, atributos]) => atributos.trim() || '<pre>'))
   check(`${idioma}: tem os comandos de instalar`, comandos.some((bloco) => bloco.includes('git clone')) && comandos.some((bloco) => bloco.includes('winget')))
   nenhum(`${idioma}: comandos iguais aos do ${guias[idioma]}`, comandos.filter((bloco) => !doGuia.includes(bloco)))
-  nenhum(`${idioma}: requisitos iguais aos do ${guias[idioma]}`, ['requisitoGit', 'requisitoNode', 'requisitoPython'].filter((chave) => {
+  nenhum(`${idioma}: requisitos iguais aos do ${guias[idioma]}`, ['requisitoClaude', 'requisitoGit', 'requisitoNode', 'requisitoPython'].filter((chave) => {
     const [, destino, nome] = textos[chave].match(/<a href="([^"]+)">([^<]+)<\/a>/)
     return !guia.includes(`[${nome}](${destino})`)
   }))
