@@ -124,7 +124,7 @@ filtrar_lote
 for file in "${ALVOS[@]}"; do
     [[ -z "${SUSPEITO["k$file"]:-}" ]] && continue
 
-    content="$(git show ":$file" 2>/dev/null)"
+    content="$(git show ":$file" 2>/dev/null | tr -d '\0')"
     [[ -z "$content" ]] && continue
 
     for name in "${!PATTERNS[@]}"; do
