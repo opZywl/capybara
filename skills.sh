@@ -9,8 +9,8 @@ if command -v pwsh >/dev/null 2>&1; then
   exec pwsh -NoProfile -ExecutionPolicy Bypass -File "${REPO_ROOT}/skills.ps1" "$@"
 fi
 
-if command -v powershell.exe >/dev/null 2>&1; then
-  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "${REPO_ROOT}/skills.ps1" 2>/dev/null || printf '%s' "${REPO_ROOT}/skills.ps1")" "$@"
+if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
+  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "${REPO_ROOT}/skills.ps1")" "$@"
 fi
 
 cmd="${1:-status}"
@@ -37,12 +37,19 @@ case "$cmd" in
     [[ "$count" -ge 10 ]]
     echo "OK  verificacao basica passou (${count} skills)"
     ;;
-  snapshots|rollback)
-    echo "ERRO: este subcomando precisa de PowerShell (pwsh ou powershell.exe)." >&2
+  install)
+    echo "No Linux e no macOS, as skills entram pelo plugin. Dentro do Claude Code, rode:"
+    echo "  /plugin marketplace add opZywl/capybara"
+    echo "  /plugin install capybara@opzywl"
     exit 1
     ;;
-  install|uninstall|sync-upstream)
-    echo "ERRO: este subcomando precisa de PowerShell (pwsh ou powershell.exe)." >&2
+  uninstall)
+    echo "No Linux e no macOS, as skills saem pelo plugin. Dentro do Claude Code, rode:"
+    echo "  /plugin uninstall capybara@opzywl"
+    exit 1
+    ;;
+  snapshots|rollback|sync-upstream)
+    echo "ERRO: no Linux e no macOS, este comando precisa do PowerShell (pwsh)." >&2
     exit 1
     ;;
   *)
