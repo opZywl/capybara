@@ -11,7 +11,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-git-'))
 const g = (dir, ...args) =>
   execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
-function cria(nome) {
+function criaDoZero(nome) {
   const remoto = path.join(tmp, `${nome}.git`)
   const origem = path.join(tmp, `${nome}-origem`)
   const clone = path.join(tmp, nome)
@@ -27,6 +27,21 @@ function cria(nome) {
   g(clone, 'config', 'user.email', 'teste@exemplo.com')
   g(clone, 'config', 'user.name', 'Teste')
   return { remoto, origem, clone }
+}
+
+// Criar do zero sao dez chamadas de git; os casos copiam um molde pronto.
+let molde = null
+function cria(nome) {
+  if (!molde) molde = criaDoZero('molde')
+  const novo = {}
+  for (const [parte, dir] of Object.entries(molde)) {
+    novo[parte] = path.join(tmp, path.basename(dir).replace('molde', nome))
+    fs.cpSync(dir, novo[parte], { recursive: true })
+    if (parte === 'remoto') continue
+    const cfg = path.join(novo[parte], '.git', 'config')
+    fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('molde.git', `${nome}.git`))
+  }
+  return novo
 }
 
 function publica(origem, arquivos, msg) {
@@ -255,6 +270,21 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
     g(clone, 'remote', 'set-url', 'origin', path.join(tmp, 'tambem-nao.git'))
     const caiu = await git.pull(clone)
     check('sem resposta do servidor principal, diz que nao consultou', !caiu.ok && /consultar o servidor: .*tambem-nao\.git/.test(caiu.texto), caiu.texto)
+  }
+
+  // 13b) o rebase recria os commits da pessoa; eles nao contam como novidade
+  {
+    const { origem, clone } = cria('com-meu-commit')
+    fs.writeFileSync(path.join(clone, 'meu.txt'), 'meu\n')
+    g(clone, 'add', '.')
+    g(clone, 'commit', '-q', '-m', 'meu')
+    publica(origem, { 'novo.txt': 'oi\n' }, 'novo')
+    const r = await git.pull(clone)
+    check('a contagem de novidades nao inclui os commits da pessoa', r.ok && /^1 commit\(s\) novos/.test(r.texto), r.texto)
+    g(clone, 'rm', '-q', '--cached', 'novo.txt')
+    g(clone, 'commit', '-q', '-m', 'tirei do git')
+    const parado = await git.pull(clone)
+    check('sem nada chegando, nenhum arquivo sai do lugar', parado.ok && !parado.guardou && /ja estava/.test(parado.texto) && fs.existsSync(path.join(clone, 'novo.txt')) && !Object.keys(abrigados(clone)).length, parado.texto)
   }
 
   // 14) conflito num worktree: la o .git e um arquivo, e o rebase mora fora dele

@@ -326,12 +326,14 @@ async function pull(dir) {
   if (!parente.ok) {
     return { ok: false, nome, texto: 'o projeto recomeçou do zero no servidor e não tem mais nada em comum com o daqui; nada foi mexido' }
   }
-  const guardados = await guardaNaoRastreados(dir, alvo.ref)
+  const falta = await git(dir, ['rev-list', '--count', `HEAD..${alvo.ref}`])
+  const chegam = falta.ok ? Number(falta.out) : 0
+  const guardados = chegam ? await guardaNaoRastreados(dir, alvo.ref) : { movidos: [] }
   if (guardados.erro) return { ok: false, nome, texto: `${guardados.erro}; nada foi atualizado` }
 
   const args = ['-c', 'submodule.recurse=false', 'pull', '--rebase', '--autostash', ...(alvo.upstream ? [] : ['origin', ramo])]
-  const puxada = await git(dir, args, 180000)
-  if (!emRebase(dir)) devolve(dir, guardados)
+  const puxada = chegam ? await git(dir, args, 180000) : falta
+  if (guardados.abrigo && !emRebase(dir)) devolve(dir, guardados)
   const guardou = guardados.movidos.length
   const nota = guardou
     ? ` · ${guardou} arquivo(s) seu(s) com o mesmo nome do que chegou, guardados em ${path.relative(dir, guardados.abrigo)}`
@@ -365,7 +367,7 @@ async function pull(dir) {
   // O git sai com codigo 0 mesmo quando a volta do autostash conflita: os
   // commits entram e o arquivo fica com as marcacoes de conflito. Sem esta
   // checagem o widget diria "atualizado" com o arquivo quebrado no disco.
-  const depoisPull = await git(dir, ['status', '--porcelain'])
+  const depoisPull = chegam ? await git(dir, ['status', '--porcelain']) : { ok: false }
   const emConflito = depoisPull.ok
     ? depoisPull.out.split('\n').filter((l) => /^(DD|AU|UD|UA|DU|AA|UU)/.test(l)).length
     : 0
@@ -394,12 +396,8 @@ async function pull(dir) {
   }
 
   const depois = await git(dir, ['rev-parse', 'HEAD'])
-  let resumo = 'ja estava atualizado'
   const mudou = antes.ok && depois.ok && antes.out !== depois.out
-  if (mudou) {
-    const novos = await git(dir, ['rev-list', '--count', `${antes.out}..${depois.out}`])
-    resumo = `${novos.ok ? novos.out : '?'} commit(s) novos`
-  }
+  const resumo = mudou ? `${chegam} commit(s) novos` : 'ja estava atualizado'
   return { ok: true, nome, guardou, parados, mudou, texto: `${passos.length ? `${resumo} · ${passos.join(' · ')}` : resumo}${nota}` }
 }
 
