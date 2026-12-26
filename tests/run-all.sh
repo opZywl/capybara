@@ -8,11 +8,17 @@ TESTS=(
     "test-skills.sh"
     "test-hooks.sh"
     "test-gitignore-policy.sh"
+    "test-permissions.sh"
     "test-doctor.sh"
     "test-pre-commit.sh"
+    "test-project-name.sh"
     "test-sync-sh.sh"
     "test-sync-dois-pcs.sh"
+    "test-dois-pcs-conteudo.sh"
+    "test-nomes-iguais.sh"
     "test-memoria-sh.sh"
+    "test-update.sh"
+    "test-instalador.sh"
 )
 
 TOTAL=0

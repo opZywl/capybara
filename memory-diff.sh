@@ -21,13 +21,13 @@ if [[ ! -d "$BP" ]]; then
     exit 1
 fi
 
-mapfile -t SCAN_ROOTS < <(read_scan_roots "$REPO_ROOT")
-if ! SRC_PATH="$(find_projeto_local "$PROJ" "$BP" "${SCAN_ROOTS[@]}")"; then
-    echo "Nao achei source path."
+carrega_indice "$REPO_ROOT"
+if ! acha_local "$PROJ"; then
+    echo "Nao achei a pasta de $PROJ neste PC. Para indicar: bash add-project.sh <pasta> --nome $PROJ"
     exit 1
 fi
 
-ENC="$(encode_name "$SRC_PATH")"
+ENC="$(encode_name "$LOCAL")"
 SRC_MEM="${HOME}/.claude/projects/${ENC}/memory"
 
 if [[ $# -eq 1 ]]; then

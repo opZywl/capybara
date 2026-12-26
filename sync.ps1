@@ -5,8 +5,8 @@
 # Iteracao baseada em ~/.claude/projects/ (geral, em qualquer pasta e qualquer disco).
 # Source path descoberto via decoder (lib-paths.ps1). Chats via lib-chats.ps1.
 #
-# So apaga da copia o que este PC ja mandou e nao tem mais. A lista fica em ~/.claude/capybara-enviados.txt:
-# PC novo ou formatado nao tem a lista, entao nao apaga nada.
+# So mexe na copia no que mudou NESTE PC desde o ultimo envio. A marca de cada arquivo enviado fica em
+# ~/.claude/capybara-enviados.txt. PC novo, formatado ou com a copia baixada de novo nao tem a lista: nada e apagado.
 #
 # Flags:
 #   --background    silencioso (pra hook)
@@ -101,41 +101,24 @@ function Test-CommitParado {
     try { return [bool](& git -C $memRepo status --porcelain -- backups/ 2>$null) } finally { $ErrorActionPreference = $prev }
 }
 
-function Read-Enviados([string]$arquivo) {
-    $script:enviadosAntes = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $script:enviadosAgora = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $script:enviadosPastas = [System.Collections.Generic.List[string]]::new()
-    if (-not [System.IO.File]::Exists($arquivo)) { return }
-    foreach ($linha in [System.IO.File]::ReadAllLines($arquivo)) { if ($linha) { $null = $script:enviadosAntes.Add($linha) } }
-}
-
-function Save-Enviados([string]$arquivo) {
-    foreach ($chave in $script:enviadosAntes) {
+function Save-Enviados {
+    foreach ($chave in @($enviadosAntes.Marca.Keys)) {
         $vista = $false
-        foreach ($pasta in $script:enviadosPastas) {
+        foreach ($pasta in $enviadosPastas) {
             if ($chave.StartsWith($pasta, [StringComparison]::OrdinalIgnoreCase)) { $vista = $true; break }
         }
-        if (-not $vista) { $null = $script:enviadosAgora.Add($chave) }
+        if (-not $vista) { Set-Enviado $enviadosAgora $chave $enviadosAntes.Marca[$chave] $enviadosAntes.Estado[$chave] }
     }
-    $linhas = [string[]]@($script:enviadosAgora)
-    [Array]::Sort($linhas, [StringComparer]::Ordinal)
-    [System.IO.File]::WriteAllText($arquivo, ($linhas -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+    Write-Enviados $memRepo $enviadosAgora
+}
+
+function Complete-Envio {
+    if (-not (Send-Pendente)) { exit 1 }
+    Save-Enviados
 }
 
 function Get-ChaveCopia([string]$caminho) {
     return $caminho.Substring($memRepo.Length).Trim('\', '/').Replace('\', '/')
-}
-
-function Get-FileSha256([string]$path) {
-    if (-not $script:sha256) { $script:sha256 = [System.Security.Cryptography.SHA256]::Create() }
-    $stream = [System.IO.File]::OpenRead($path)
-    try { return [BitConverter]::ToString($script:sha256.ComputeHash($stream)) } finally { $stream.Dispose() }
-}
-
-function Test-SameFile([System.IO.FileInfo]$a, [System.IO.FileInfo]$b) {
-    if ($a.Length -ne $b.Length) { return $false }
-    if ($a.LastWriteTimeUtc -eq $b.LastWriteTimeUtc) { return $true }
-    return (Get-FileSha256 $a.FullName) -eq (Get-FileSha256 $b.FullName)
 }
 
 function Get-SyncFiles([string]$root) {
@@ -161,41 +144,66 @@ function Get-SyncFiles([string]$root) {
     return $files.ToArray()
 }
 
-function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false, [string]$ignora = '') {
+function Test-SameFile([System.IO.FileInfo]$a, [System.IO.FileInfo]$b) {
+    if ($a.Length -ne $b.Length) { return $false }
+    if ($a.LastWriteTimeUtc -eq $b.LastWriteTimeUtc) { return $true }
+    return (Get-FileSha256 $a.FullName) -eq (Get-FileSha256 $b.FullName)
+}
+
+function Get-MarcaDaqui([System.IO.FileInfo]$f, [string]$chave) {
+    $estado = Get-EstadoArquivo $f
+    $marca = $enviadosAntes.Marca[$chave]
+    if ($enviadosAntes.Estado[$chave] -ne $estado) { try { $marca = Get-FileSha256 $f.FullName } catch { return '' } }
+    Set-Enviado $enviadosAgora $chave $marca $estado
+    return $marca
+}
+
+function Copy-SeMudou([System.IO.FileInfo]$daqui, [System.IO.FileInfo]$copia, [string]$chave, [bool]$dry, [bool]$pastaExistia) {
+    if ($copia.Exists) {
+        if (Test-SameFile $daqui $copia) {
+            if (-not $dry) { $null = Get-MarcaDaqui $daqui $chave }
+            $null = $emDia.Add((Get-CopiaDaChave $chave))
+            return 0
+        }
+        if (Test-SemMudancaAqui $memRepo $chave $daqui.FullName (Get-MarcaDaqui $daqui $chave) $enviadosAntes) {
+            $null = $maisNovos.Add((Get-CopiaDaChave $chave))
+            return 0
+        }
+    } elseif ($pastaExistia -and $enviadosAntes.Marca[$chave] -and (Get-MarcaDaqui $daqui $chave) -eq $enviadosAntes.Marca[$chave]) {
+        return 0
+    }
+    $null = $emDia.Add((Get-CopiaDaChave $chave))
+    if (-not $dry) {
+        $null = Get-MarcaDaqui $daqui $chave
+        $null = [System.IO.Directory]::CreateDirectory($copia.DirectoryName)
+        Copy-Item -LiteralPath $daqui.FullName -Destination $copia.FullName -Force
+    }
+    return 1
+}
+
+function Remove-SeMandou([string]$copia, [string]$chave, [bool]$dry) {
+    if (-not $enviadosAntes.Marca[$chave] -or $enviadosAntes.Marca[$chave] -ne (Get-FileSha256 $copia)) { return 0 }
+    if (-not $dry) { Remove-Item -LiteralPath $copia -Force }
+    return 1
+}
+
+function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false, [string]$ignora = '', [string]$viva = '') {
+    $existia = Test-Path -LiteralPath $dst
     if (-not $dry -and -not (Test-Path $dst)) { New-Item -ItemType Directory -Force -Path $dst | Out-Null }
     $changes = 0
-    $pasta = "$(Get-ChaveCopia $dst)/"
-    if (-not $addOnly) { $script:enviadosPastas.Add($pasta) }
-    $srcFiles = @(Get-SyncFiles $src)
-    foreach ($f in $srcFiles) {
+    $pasta = "$viva$(Get-ChaveCopia $dst)/"
+    $enviadosPastas.Add($pasta)
+    foreach ($f in @(Get-SyncFiles $src)) {
         $rel = $f.FullName.Substring($src.Length).TrimStart('\','/')
         if ($ignora -and $rel -match $ignora) { continue }
-        if (-not $addOnly) { $null = $script:enviadosAgora.Add($pasta + $rel.Replace('\', '/')) }
-        $dstFile = [System.IO.Path]::Combine($dst, $rel)
-        $needCopy = $true
-        $dstInfo = [System.IO.FileInfo]::new($dstFile)
-        if ($dstInfo.Exists) {
-            if (Test-SameFile $f $dstInfo) { $needCopy = $false }
-        }
-        if ($needCopy) {
-            if (-not $dry) {
-                $dstParent = Split-Path $dstFile -Parent
-                if (-not (Test-Path $dstParent)) { New-Item -ItemType Directory -Force -Path $dstParent | Out-Null }
-                Copy-Item -Path $f.FullName -Destination $dstFile -Force
-            }
-            $changes++
-        }
+        $changes += Copy-SeMudou $f ([System.IO.Path]::Combine($dst, $rel)) ($pasta + $rel.Replace('\', '/')) $dry $existia
     }
     if (-not $addOnly -and (Test-Path $dst)) {
-        $dstFiles = @(Get-SyncFiles $dst)
-        foreach ($f in $dstFiles) {
+        foreach ($f in @(Get-SyncFiles $dst)) {
             $rel = $f.FullName.Substring($dst.Length).TrimStart('\','/')
-            if (-not $script:enviadosAntes.Contains($pasta + $rel.Replace('\', '/'))) { continue }
             $srcFile = [System.IO.Path]::Combine($src, $rel)
-            if (-not ([System.IO.File]::Exists($srcFile) -or [System.IO.Directory]::Exists($srcFile))) {
-                if (-not $dry) { Remove-Item $f.FullName -Force }
-                $changes++
-            }
+            if ([System.IO.File]::Exists($srcFile) -or [System.IO.Directory]::Exists($srcFile)) { continue }
+            $changes += Remove-SeMandou $f.FullName ($pasta + $rel.Replace('\', '/')) $dry
         }
     }
     return $changes
@@ -203,24 +211,10 @@ function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false, [string]$igno
 
 function Sync-File($src, $dst, [bool]$dry) {
     $chave = Get-ChaveCopia $dst
-    $script:enviadosPastas.Add($chave)
-    if (-not (Test-Path $src)) {
-        if ((Test-Path $dst) -and $script:enviadosAntes.Contains($chave)) {
-            if (-not $dry) { Remove-Item $dst -Force }
-            return 1
-        }
-        return 0
-    }
-    $null = $script:enviadosAgora.Add($chave)
-    if (Test-Path $dst) {
-        if (Test-SameFile ([System.IO.FileInfo]::new($src)) ([System.IO.FileInfo]::new($dst))) { return 0 }
-    }
-    if (-not $dry) {
-        $dstParent = Split-Path $dst -Parent
-        if (-not (Test-Path $dstParent)) { New-Item -ItemType Directory -Force -Path $dstParent | Out-Null }
-        Copy-Item -Path $src -Destination $dst -Force
-    }
-    return 1
+    $enviadosPastas.Add($chave)
+    if (Test-Path $src) { return Copy-SeMudou $src $dst $chave $dry (Test-Path -LiteralPath (Split-Path $dst -Parent)) }
+    if (Test-Path $dst) { return Remove-SeMandou $dst $chave $dry }
+    return 0
 }
 
 $pendente = Join-Path $logsDir 'sync.pending'
@@ -332,8 +326,11 @@ $cfg = Read-SourcesConfig $repoRoot
 $chatProjects = @($cfg.chat_projects)
 $updated = @()
 $bpRoot = Join-Path $memRepo "backups\projects"
-$listaEnviados = Join-Path $claudeHome 'capybara-enviados.txt'
-Read-Enviados $listaEnviados
+$enviadosAntes = Read-Enviados $memRepo
+$enviadosAgora = New-Enviados
+$enviadosPastas = [System.Collections.Generic.List[string]]::new()
+$maisNovos = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$emDia = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 
 $encodedDirs = @(Get-ChildItem $claudeProjects -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^[A-Za-z]--' })
 
@@ -346,28 +343,35 @@ foreach ($ed in $encodedDirs) {
     $projName = $info.Name
     $srcPath = $info.SourcePath
 
-    # Detectar se eh o proprio repo capybara
-    $selfName = Split-Path $repoRoot -Leaf
-    $isSelf = $false
-    if ($srcPath -and (Resolve-Path $srcPath -ErrorAction SilentlyContinue).Path -eq (Resolve-Path $repoRoot).Path) { $isSelf = $true }
-    if ($projName -eq $selfName) { $isSelf = $true }
+    $viva = Get-PrefixoViva $encoded
+
+    # Detectar se eh o proprio repo capybara (este ou outro clone dele)
+    $isSelf = $projName -eq (Split-Path $repoRoot -Leaf)
+    if ($srcPath -and ($srcPath.TrimEnd('\') -eq $repoRoot.TrimEnd('\') -or (Test-Path -LiteralPath (Join-Path $srcPath 'capybara.cmd')))) { $isSelf = $true }
 
     if ($hasMemory -and -not (Test-OtherMachineProject $info $bpRoot)) {
         $dstMemory = Join-Path $bpRoot "$projName\memory"
         $isNew = -not (Test-Path $dstMemory)
-        $changes = Sync-Dir $srcMemory $dstMemory $dryRun $true $(if ($isSelf) { Get-PadraoConsolidada $bpRoot })
+        $ignora = ''
+        $gerado = Test-IndiceGerado (Join-Path $srcMemory 'MEMORY.md')
+        if ($isSelf -or $gerado) {
+            $ignora = Get-PadraoConsolidada $bpRoot
+            if ($gerado) { $ignora += '|^MEMORY\.md$' }
+        }
+        $changes = Sync-Dir $srcMemory $dstMemory $dryRun $true $ignora $viva
         if ($changes -gt 0) { $updated += "$projName/memory ($changes arquivos)" }
         if ($isNew -and -not $dryRun) {
             $newProjLog = Join-Path $logsDir "new-projects.log"
             $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
             Add-Content -Path $newProjLog -Value "[$ts] novo: $projName (source: $(if ($srcPath) { $srcPath } else { 'NAO RESOLVIDO' }))"
-            $hostName = $env:COMPUTERNAME
-            Write-Host "[sync] 🆕 NOVO PROJETO detectado: $projName" -ForegroundColor Magenta
+            Write-Host "[sync] Projeto novo: $projName" -ForegroundColor Magenta
             if (-not $srcPath) {
-                Write-Host "  💡 source path nao resolvido. Pra capturar skills/agents tambem: add-project.cmd <caminho>" -ForegroundColor Yellow
+                Write-Host "  Nao achei a pasta dele, entao as skills e os agentes ficam de fora. Para incluir: add-project.cmd <caminho>" -ForegroundColor Yellow
+            } elseif (($folha = Split-Path $srcPath -Leaf) -ne $projName -and (Test-Path -LiteralPath (Join-Path $bpRoot $folha)) -and -not (Find-ProjetoLocal $folha (Join-Path $bpRoot $folha) $cfg)) {
+                Write-Host "  A copia $folha e de uma pasta que nao esta neste PC. Se for o mesmo projeto: add-project.cmd `"$srcPath`" --nome $folha" -ForegroundColor Yellow
             }
         } elseif ($changes -gt 0 -and -not $srcPath) {
-            Write-Host ("  💡 {0}: source path nao resolvido (skills/agents nao serao sincronizadas)" -f $projName) -ForegroundColor DarkYellow
+            Write-Host "  ${projName}: nao achei a pasta dele, entao as skills e os agentes ficam de fora." -ForegroundColor DarkYellow
         }
     }
 
@@ -381,20 +385,14 @@ foreach ($ed in $encodedDirs) {
     # Pra o proprio repo: so capturamos memory + chats + SOURCE.txt. Skills/agents/commands ja sao tracked no repo, nao duplicar.
     if ($isSelf) { continue }
 
-    # Sempre registrar SOURCE.txt em backups/projects/ (mesmo sem memoria)
-    if ($srcPath) {
-        $srcMetaFile = Join-Path $bpRoot "$projName\SOURCE.txt"
-        $sourceChanged = $false
-        if (-not (Test-Path $srcMetaFile)) {
-            $sourceChanged = $true
-        } else {
-            $existing = (Get-Content $srcMetaFile -Raw -ErrorAction SilentlyContinue).Trim()
-            if ($existing -ne $srcPath) { $sourceChanged = $true }
-        }
-        if ($sourceChanged) {
+    # Registra em SOURCE.txt a pasta do projeto, se o que esta la ainda nao leva ate ela
+    if ($srcPath -and (Test-Path -LiteralPath $srcPath)) {
+        $pastaCopia = Join-Path $bpRoot $projName
+        $srcMetaFile = Join-Path $pastaCopia 'SOURCE.txt'
+        $leva = Find-ProjetoLocal $projName $pastaCopia @{ scan_roots = $cfg.scan_roots; extra_projects = @{} }
+        if (-not (Test-Path -LiteralPath $srcMetaFile) -or -not $leva -or (Get-CodigoDaPasta $leva) -ne $encoded) {
             if (-not $dryRun) {
-                $parent = Join-Path $bpRoot $projName
-                if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+                $null = [System.IO.Directory]::CreateDirectory($pastaCopia)
                 [System.IO.File]::WriteAllText($srcMetaFile, $srcPath, [System.Text.UTF8Encoding]::new($false))
             }
             $updated += "$projName/SOURCE.txt"
@@ -409,7 +407,7 @@ foreach ($ed in $encodedDirs) {
             if ($hasFiles -eq 0) { continue }
             if (Test-TrackedUpstream $srcPath ".claude/$sub") { continue }
             $dstSub = Join-Path $bpRoot "$projName\$sub"
-            $changes = Sync-Dir $srcSub $dstSub $dryRun
+            $changes = Sync-Dir $srcSub $dstSub $dryRun $false '' $viva
             if ($changes -gt 0) { $updated += "$projName/$sub ($changes arquivos)" }
         }
     }
@@ -439,6 +437,12 @@ foreach ($sub in @('skills','agents','commands')) {
     }
 }
 
+$maisNovos.ExceptWith($emDia)
+if ($maisNovos.Count -gt 0) {
+    if (-not $dryRun) { Write-Log "$($maisNovos.Count) arquivo(s) com versao mais nova, vinda de outro PC" }
+    Write-Host "[sync] $($maisNovos.Count) arquivo(s) mudaram em outro PC e aqui continuam na versao antiga. Para trazer: update.cmd" -ForegroundColor Yellow
+}
+
 if ($checkOnly) {
     if ($updated.Count -eq 0) {
         Write-Host "[check] OK - tudo sincronizado." -ForegroundColor Green
@@ -459,11 +463,10 @@ if ($dryRun) {
     exit 0
 }
 
-if (Test-Path $claudeHome) { Save-Enviados $listaEnviados }
 if ($updated.Count -eq 0 -and (Test-CommitParado)) { $updated += 'mudancas de um envio que parou antes do commit' }
 
 if ($updated.Count -eq 0) {
-    if (-not (Send-Pendente)) { exit 1 }
+    Complete-Envio
     Write-Log "no-op"
     Write-Host "[sync] Nada novo pra sincronizar."
     exit 0
@@ -482,7 +485,7 @@ try {
     $staged = & git diff --cached --name-only -- backups/ 2>&1
     if (-not $staged) {
         $ErrorActionPreference = $prev
-        if (-not (Send-Pendente)) { exit 1 }
+        Complete-Envio
         Write-Log "no-op apos git add"
         Write-Host "[sync] Sem mudancas no git apos add."
         exit 0
@@ -502,6 +505,6 @@ try {
     }
     Write-Log "commit OK"
     $ErrorActionPreference = $prev
-    if (-not (Send-Pendente)) { exit 1 }
+    Complete-Envio
     Write-Host "[sync] Commit + push OK."
 } finally { Pop-Location }

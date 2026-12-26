@@ -14,6 +14,12 @@ function Get-EncodedName {
     return (Convert-NomeCodificado $absPath).TrimStart('-')
 }
 
+function Get-CodigoDaPasta([string]$pasta) {
+    $limpa = $pasta.TrimEnd('\', '/')
+    if ($limpa -match '^[A-Za-z]:$') { $limpa += '\' }
+    return (Get-EncodedName $limpa)
+}
+
 # Decodifica encoded -> source path real fazendo walk do filesystem.
 # Em cada nivel tenta o nome mais longo primeiro (espaco, acento, _ . - todos viram - no encoding).
 function Resolve-EncodedPath {
@@ -118,6 +124,74 @@ function Get-BackupProjects {
 $script:SourceIndexCache = @{}
 $script:ProjectNameCache = @{}
 $script:BackupDirsCache = @{}
+$script:DonosCache = @{}
+$script:ExtrasCache = @{}
+
+$script:indiceGerado = '^\W*# Memoria consolidada'
+
+function Get-IdCopia([string]$memRepo, [bool]$cria = $false) {
+    $git = [System.IO.Path]::Combine($memRepo, '.git')
+    if (-not [System.IO.Directory]::Exists($git)) { $git = "$(& git -C $memRepo rev-parse --absolute-git-dir)" }
+    $arquivo = [System.IO.Path]::Combine($git, 'capybara-id')
+    if ($cria -and -not [System.IO.File]::Exists($arquivo)) { [System.IO.File]::WriteAllText($arquivo, [guid]::NewGuid().ToString('N')) }
+    if ([System.IO.File]::Exists($arquivo)) { return [System.IO.File]::ReadAllText($arquivo).Trim() }
+    return ''
+}
+
+function New-Enviados { return @{ Marca = @{}; Estado = @{} } }
+
+function Get-EstadoArquivo([System.IO.FileInfo]$f) { return "$($f.Length):$($f.LastWriteTimeUtc.Ticks)" }
+
+function Set-Enviado($lista, [string]$chave, [string]$marca, [string]$estado) {
+    $lista.Marca[$chave] = $marca
+    $lista.Estado[$chave] = $estado
+}
+
+function Read-Enviados([string]$memRepo) {
+    $lista = New-Enviados
+    $arquivo = Join-Path $env:USERPROFILE '.claude\capybara-enviados.txt'
+    if (-not [System.IO.File]::Exists($arquivo)) { return $lista }
+    $linhas = [System.IO.File]::ReadAllLines($arquivo)
+    $id = Get-IdCopia $memRepo
+    if (-not $id -or $linhas.Count -eq 0 -or $linhas[0] -ne "# $id") { return $lista }
+    foreach ($linha in $linhas) {
+        if ($linha -match '^([0-9a-f]{64})  ([^\t]+)\t?(.*)$') { Set-Enviado $lista $Matches[2] $Matches[1] $Matches[3] }
+    }
+    return $lista
+}
+
+function Write-Enviados([string]$memRepo, $lista) {
+    $casa = Join-Path $env:USERPROFILE '.claude'
+    if (-not [System.IO.Directory]::Exists($casa)) { return }
+    $chaves = [string[]]@($lista.Marca.Keys)
+    [Array]::Sort($chaves, [StringComparer]::Ordinal)
+    $texto = [System.Text.StringBuilder]::new("# $(Get-IdCopia $memRepo $true)`n")
+    foreach ($chave in $chaves) { $null = $texto.Append("$($lista.Marca[$chave])  $chave`t$($lista.Estado[$chave])`n") }
+    [System.IO.File]::WriteAllText((Join-Path $casa 'capybara-enviados.txt'), $texto.ToString(), [System.Text.UTF8Encoding]::new($false))
+}
+
+function Get-FileSha256([string]$path) {
+    if (-not $script:sha256) { $script:sha256 = [System.Security.Cryptography.SHA256]::Create() }
+    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete')
+    try { return [BitConverter]::ToString($script:sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() } finally { $stream.Dispose() }
+}
+
+function Get-PrefixoViva([string]$encoded) { return $encoded.ToLowerInvariant() + '|' }
+
+function Get-CopiaDaChave([string]$chave) { return $chave.Substring($chave.IndexOf('|') + 1) }
+
+function Test-SemMudancaAqui([string]$memRepo, [string]$chave, [string]$arquivo, [string]$marca, $lista) {
+    if ($lista.Marca[$chave]) { return $lista.Marca[$chave] -eq $marca }
+    $ErrorActionPreference = 'Continue'
+    $objeto = & git -C $memRepo hash-object "--path=$(Get-CopiaDaChave $chave)" -- $arquivo 2>$null
+    if (-not $objeto) { return $false }
+    $null = & git -C $memRepo cat-file -e $objeto 2>$null
+    return $LASTEXITCODE -eq 0
+}
+
+function Test-IndiceGerado([string]$arquivo) {
+    return ((Test-Path -LiteralPath $arquivo) -and "$(Get-Content -LiteralPath $arquivo -TotalCount 1)" -match $script:indiceGerado)
+}
 
 function Get-PadraoConsolidada([string]$bpRoot) {
     $nomes = @(Get-ChildItem -LiteralPath $bpRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object { [regex]::Escape($_.Name) } | Sort-Object Length -Descending)
@@ -139,7 +213,7 @@ function Get-SourceIndex {
             if (Test-Path $srcFile) {
                 $cachedPath = "$(Get-Content -LiteralPath $srcFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)".Trim()
                 if ($cachedPath) {
-                    $enc = Get-EncodedName $cachedPath
+                    $enc = Get-CodigoDaPasta $cachedPath
                     if (-not $index.ContainsKey($enc)) { $index[$enc] = @{ Name = $d.Name; SourcePath = $cachedPath } }
                 }
             }
@@ -159,6 +233,61 @@ function Get-EncodedSuffix {
     }
     if ($best) { return $encoded.Substring($best.Length) }
     return ($encoded -replace '^[A-Za-z]--', '')
+}
+
+function Get-PartesDoCaminho([string]$caminho) {
+    $partes = @($caminho -split '[\\/]' | Where-Object { $_ -and $_ -notmatch '^[A-Za-z]:$' })
+    if ($partes.Count -eq 0) { $partes = @($caminho.Substring(0, 1)) }
+    return ,$partes
+}
+
+function Get-ExtrasDoSources([string]$repoRoot) {
+    if (-not $script:ExtrasCache.ContainsKey($repoRoot)) { $script:ExtrasCache[$repoRoot] = (Read-SourcesConfig $repoRoot).extra_projects }
+    return $script:ExtrasCache[$repoRoot]
+}
+
+function Get-NivelNoScanRoot([string]$caminho, [array]$scanRoots) {
+    $nivel = 1
+    $maior = -1
+    foreach ($root in $scanRoots) {
+        $base = ([string]$root).Replace('/', '\').TrimEnd('\')
+        if (-not $base -or $base.Length -le $maior -or -not $caminho.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $maior = $base.Length
+        $nivel = @($caminho.Substring($maior) -split '\\' | Where-Object { $_ }).Count
+    }
+    return $nivel
+}
+
+function Get-NomeGravado([string]$repoRoot, [string]$nome) {
+    $null = Get-SourceIndex $repoRoot
+    $iguais = @(@($script:BackupDirsCache[$repoRoot]) -eq $nome)
+    if ($iguais.Count -gt 0) { return $iguais[0] }
+    return $nome
+}
+
+function Get-NomeDaCopia {
+    param([string]$caminho, [string]$repoRoot, [array]$scanRoots)
+    if (-not $script:DonosCache.ContainsKey($repoRoot)) { $script:DonosCache[$repoRoot] = @{} }
+    $donos = $script:DonosCache[$repoRoot]
+    $cfg = @{ scan_roots = $scanRoots; extra_projects = Get-ExtrasDoSources $repoRoot }
+    $codigo = Get-CodigoDaPasta $caminho
+    $partes = Get-PartesDoCaminho $caminho
+    $nivel = Get-NivelNoScanRoot $caminho $scanRoots
+    $nome = ''
+    $livre = ''
+    for ($n = 1; $n -le $partes.Count; $n++) {
+        $nome = $partes[($partes.Count - $n)..($partes.Count - 1)] -join '-'
+        $dono = $donos[$nome]
+        if (-not $dono) {
+            $local = Find-ProjetoLocal $nome (Get-MemoryPath $repoRoot "backups\projects\$nome") $cfg -SoCopia
+            if ($local) { $dono = Get-CodigoDaPasta $local }
+        }
+        if ($dono -eq $codigo) { return (Get-NomeGravado $repoRoot $nome) }
+        if (-not $dono -and -not $livre -and $n -ge $nivel) { $livre = $nome }
+    }
+    if (-not $livre) { $livre = $nome }
+    $donos[$livre] = $codigo
+    return (Get-NomeGravado $repoRoot $livre)
 }
 
 function Get-ProjectName {
@@ -182,11 +311,17 @@ function Resolve-ProjectName {
         [array]$scanRoots
     )
 
-    # 1. Cache: capybara-memory/backups/projects/*/SOURCE.txt
+    # 1. Nome escolhido em sources.json, depois capybara-memory/backups/projects/*/SOURCE.txt
+    $extras = Get-ExtrasDoSources $repoRoot
+    foreach ($nome in @($extras.Keys)) {
+        $extra = "$($extras[$nome])"
+        if ($extra -and (Get-CodigoDaPasta $extra) -eq $encoded -and (Test-Path -LiteralPath $extra)) { return @{ Name = (Get-NomeGravado $repoRoot $nome); SourcePath = $extra } }
+    }
     $index = Get-SourceIndex $repoRoot
     if ($index.ContainsKey($encoded)) {
         $hit = $index[$encoded]
-        return @{ Name = $hit.Name; SourcePath = $hit.SourcePath }
+        $extra = "$($extras[$hit.Name])"
+        if (-not $extra -or -not (Test-Path -LiteralPath $extra)) { return @{ Name = $hit.Name; SourcePath = $hit.SourcePath } }
     }
 
     # 2. Walk filesystem nos scan roots
@@ -198,14 +333,14 @@ function Resolve-ProjectName {
         $resto = $encoded.Substring($prefixo.Length)
         $found = if ($resto) { Find-PathByEncoded "$base\" $resto }
         if ($found) {
-            return @{ Name = (Split-Path $found -Leaf); SourcePath = $found }
+            return @{ Name = (Get-NomeDaCopia $found $repoRoot $scanRoots); SourcePath = $found }
         }
     }
 
     # 3. Walk geral (drive root)
     $candidate = Resolve-EncodedPath $encoded
     if ($candidate) {
-        return @{ Name = (Split-Path $candidate -Leaf); SourcePath = $candidate }
+        return @{ Name = (Get-NomeDaCopia $candidate $repoRoot $scanRoots); SourcePath = $candidate }
     }
 
     $suffix = Get-EncodedSuffix -encoded $encoded -scanRoots $scanRoots
@@ -216,18 +351,32 @@ function Resolve-ProjectName {
     return @{ Name = $suffix; SourcePath = $null }
 }
 
+function Get-FinaisDoCaminho([string]$caminho, [string]$nome) {
+    if (-not $caminho) { return }
+    $partes = Get-PartesDoCaminho $caminho
+    for ($i = 0; $i -lt $partes.Count; $i++) {
+        $fim = $partes[$i..($partes.Count - 1)] -join '\'
+        if ($fim.Length -lt $nome.Length) { return }
+        $fim
+    }
+}
+
 function Find-ProjetoLocal {
-    param([string]$nome, [string]$pastaBackup, $cfg)
+    param([string]$nome, [string]$pastaBackup, $cfg, [switch]$SoCopia)
+    $extra = $cfg.extra_projects[$nome]
+    if ($extra -and (Test-Path -LiteralPath $extra)) { return [string]$extra }
+    if ($SoCopia -and -not [System.IO.Directory]::Exists($pastaBackup)) { return $null }
     $arquivo = Join-Path $pastaBackup "SOURCE.txt"
+    $guardado = ''
     if (Test-Path -LiteralPath $arquivo) {
         $guardado = "$(Get-Content -LiteralPath $arquivo -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)".Trim()
         if ($guardado -and (Test-Path -LiteralPath $guardado)) { return $guardado }
     }
-    $extra = $cfg.extra_projects[$nome]
-    if ($extra -and (Test-Path -LiteralPath $extra)) { return [string]$extra }
-    foreach ($root in $cfg.scan_roots) {
-        $cand = Join-Path $root $nome
-        if (Test-Path -LiteralPath $cand) { return $cand }
+    foreach ($fim in @(Get-FinaisDoCaminho $guardado $nome) + $nome) {
+        foreach ($root in $cfg.scan_roots) {
+            $cand = Join-Path $root $fim
+            if (Test-Path -LiteralPath $cand) { return $cand }
+        }
     }
     return $null
 }
@@ -356,6 +505,12 @@ function Find-ProjectDirs {
         foreach ($s in $sub) { $results.Add($s) | Out-Null }
     }
     return $results
+}
+
+# Semana ISO, a mesma do date +%G-W%V. O ano e o da quinta-feira: 01/01/2027 ainda e 2026-W53
+function Get-SemanaIso([datetime]$data) {
+    $quinta = $data.Date.AddDays(3 - (([int]$data.DayOfWeek + 6) % 7))
+    return '{0:D4}-W{1:D2}' -f $quinta.Year, [int][math]::Floor(($quinta.DayOfYear - 1) / 7 + 1)
 }
 
 function Get-FrontmatterField {

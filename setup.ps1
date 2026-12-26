@@ -39,34 +39,48 @@ if (-not (Test-Path $srcCfg)) {
     Write-Host "Criado sources.json com scan_root default: $defaultRoot" -ForegroundColor Green
 }
 
+$memRepo = Get-MemoryRepo $repoRoot
+$enviados = $null
 $guarda = Join-Path $claudeHome "capybara-antes\$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $guardados = 0
+$soDaqui = 0
 
-function Restore-Arquivo([string]$src, [string]$dst, [string]$nome) {
-    if (Test-Path -LiteralPath $dst) {
-        if ((Get-Item -LiteralPath $src -Force).Length -eq (Get-Item -LiteralPath $dst -Force).Length -and (Get-FileHash -LiteralPath $src).Hash -eq (Get-FileHash -LiteralPath $dst).Hash) { return }
-        $copia = Join-Path $guarda $nome
-        New-Item -ItemType Directory -Force -Path (Split-Path $copia -Parent) | Out-Null
-        Copy-Item -LiteralPath $dst -Destination $copia -Force
-        $script:guardados++
-    } else {
-        New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
-    }
-    Copy-Item -LiteralPath $src -Destination $dst -Force
+function Save-Antes([string]$arquivo, [string]$nome) {
+    $copia = Join-Path $guarda $nome
+    $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($copia))
+    Copy-Item -LiteralPath $arquivo -Destination $copia -Force
+    $script:guardados++
 }
 
-function Restore-Pasta([string]$src, [string]$dst, [string]$nome) {
-    $base = (Get-Item -LiteralPath $src).FullName.TrimEnd('\')
-    $arquivos = @(Get-ChildItem -LiteralPath $base -Recurse -File)
-    foreach ($f in $arquivos) {
-        $rel = $f.FullName.Substring($base.Length + 1)
-        Restore-Arquivo $f.FullName (Join-Path $dst $rel) "$nome\$rel"
+function Restore-Arquivo([string]$src, [string]$dst, [string]$nome, [string]$chave) {
+    $marca = Get-FileSha256 $src
+    if (Test-Path -LiteralPath $dst) {
+        $daqui = Get-FileSha256 $dst
+        if ($daqui -eq $marca) { Set-Enviado $enviados $chave $marca (Get-EstadoArquivo $dst); return 0 }
+        if ($enviados.Marca[$chave] -eq $marca) { $script:soDaqui++; return 0 }
+        if (-not (Test-SemMudancaAqui $memRepo $chave $dst $daqui $enviados)) {
+            if (-not $nome) { return 0 }
+            Save-Antes $dst $nome
+        }
     }
-    return $arquivos.Count
+    $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dst))
+    Copy-Item -LiteralPath $src -Destination $dst -Force
+    Set-Enviado $enviados $chave $marca (Get-EstadoArquivo $dst)
+    return 1
+}
+
+function Restore-Pasta([string]$src, [string]$dst, [string]$nome, [string]$chave) {
+    $base = (Get-Item -LiteralPath $src).FullName.TrimEnd('\')
+    $trazidos = 0
+    foreach ($f in @(Get-ChildItem -LiteralPath $base -Recurse -File)) {
+        $rel = $f.FullName.Substring($base.Length + 1)
+        $trazidos += Restore-Arquivo $f.FullName (Join-Path $dst $rel) "$nome\$rel" "$chave/$($rel.Replace('\', '/'))"
+    }
+    return $trazidos
 }
 
 function Restore-Memorias {
-    $memRepo = Get-MemoryRepo $repoRoot
+    $script:enviados = Read-Enviados $memRepo
     $targetMemory = Join-Path $claudeHome "projects\$encoded\memory"
     if (-not (Test-Path $targetMemory)) {
         New-Item -ItemType Directory -Force -Path $targetMemory | Out-Null
@@ -167,6 +181,7 @@ function Restore-Memorias {
     }
 
     $memoryMd = Join-Path $targetMemory "MEMORY.md"
+    if ((Test-Path -LiteralPath $memoryMd) -and -not (Test-IndiceGerado $memoryMd)) { Save-Antes $memoryMd 'memoria-do-capybara\MEMORY.md' }
     ($lines -join "`n") | Out-File -FilePath $memoryMd -Encoding utf8 -Force
     Write-Host "MEMORY.md (rico, por tipo + por projeto) gerado em: $memoryMd" -ForegroundColor Green
 
@@ -178,14 +193,15 @@ function Restore-Memorias {
         $src = Join-Path $globalBackup $sub
         $dst = Join-Path $claudeHome $sub
         if (Test-Path $src) {
-            $count = Restore-Pasta $src $dst $sub
+            $count = Restore-Pasta $src $dst $sub "backups/global/$sub"
             if ($count -gt 0) { Write-Host "  Restaurado: ~/.claude/$sub ($count arquivos)" -ForegroundColor Green }
         }
     }
     $srcGlobalMd = Join-Path $globalBackup "CLAUDE.md"
     if (Test-Path $srcGlobalMd) {
-        Restore-Arquivo $srcGlobalMd (Join-Path $claudeHome "CLAUDE.md") "CLAUDE.md"
-        Write-Host "  Restaurado: ~/.claude/CLAUDE.md" -ForegroundColor Green
+        if (Restore-Arquivo $srcGlobalMd (Join-Path $claudeHome "CLAUDE.md") "CLAUDE.md" 'backups/global/CLAUDE.md') {
+            Write-Host "  Restaurado: ~/.claude/CLAUDE.md" -ForegroundColor Green
+        }
     }
 
     # Materializa arquivos Git LFS (chats grandes) antes do restore.
@@ -226,22 +242,20 @@ function Restore-Memorias {
         $targetProj = Find-ProjetoLocal $bp.Name $bp.FullName $cfg
         if (-not $targetProj) { continue }
 
-        $encodedProj = Get-EncodedName $targetProj
+        $encodedProj = Get-CodigoDaPasta $targetProj
+        if ((Get-ProjectName -encoded $encodedProj -repoRoot $repoRoot -scanRoots $cfg.scan_roots).Name -ne $bp.Name) { continue }
+        $daCopia = "$(Get-PrefixoViva $encodedProj)backups/projects/$($bp.Name)"
 
-        # Restaura memoria live em ~/.claude/projects/<encoded>/memory/ (additive — nunca sobrescreve)
+        # Restaura memoria live em ~/.claude/projects/<encoded>/memory/ (nunca por cima do que mudou neste PC)
         $memBackup = Join-Path $bp.FullName "memory"
         if (Test-Path $memBackup) {
-            $memFiles = @(Get-ChildItem $memBackup -File -ErrorAction SilentlyContinue)
+            $liveMem = Join-Path $claudeHome "projects\$encodedProj\memory"
+            $gerado = Test-IndiceGerado (Join-Path $liveMem 'MEMORY.md')
+            $memFiles = @(Get-ChildItem $memBackup -File -ErrorAction SilentlyContinue | Where-Object { -not $gerado -or ($_.Name -ne 'MEMORY.md' -and $_.Name -notmatch $consolidada) })
             if ($memFiles.Count -gt 0) {
-                $liveMem = Join-Path $claudeHome "projects\$encodedProj\memory"
-                if (-not (Test-Path $liveMem)) { New-Item -ItemType Directory -Force -Path $liveMem | Out-Null }
                 $restored = 0
                 foreach ($mf in $memFiles) {
-                    $dst = Join-Path $liveMem $mf.Name
-                    if (-not (Test-Path $dst)) {
-                        Copy-Item -Path $mf.FullName -Destination $dst -Force
-                        $restored++
-                    }
+                    $restored += Restore-Arquivo $mf.FullName (Join-Path $liveMem $mf.Name) '' "$daCopia/memory/$($mf.Name)"
                 }
                 if ($restored -gt 0) {
                     Write-Host "  Restaurado: ~/.claude/projects/$encodedProj/memory ($restored arquivos)" -ForegroundColor Green
@@ -264,7 +278,7 @@ function Restore-Memorias {
         foreach ($sub in @('skills','agents','commands')) {
             $srcSub = Join-Path $bp.FullName $sub
             if (-not (Test-Path $srcSub)) { continue }
-            $count = Restore-Pasta $srcSub (Join-Path $targetProj ".claude\$sub") "projetos\$($bp.Name)\$sub"
+            $count = Restore-Pasta $srcSub (Join-Path $targetProj ".claude\$sub") "projetos\$($bp.Name)\$sub" "$daCopia/$sub"
             if ($count -eq 0) { continue }
             Write-Host "  Restaurado: $($bp.Name)/.claude/$sub ($count arquivos)" -ForegroundColor Green
             $restoredPer++
@@ -272,6 +286,11 @@ function Restore-Memorias {
     }
     if ($restoredPer -eq 0) {
         Write-Host "  (nenhum skill/agent/command per-projeto pra restaurar)" -ForegroundColor Yellow
+    }
+    Write-Enviados $memRepo $enviados
+    if ($soDaqui -gt 0) {
+        Write-Host ""
+        Write-Host "$soDaqui arquivo(s) voce mudou neste PC e ainda nao enviou. Ficaram como estao. Para enviar: sync.cmd" -ForegroundColor Yellow
     }
     if ($guardados -gt 0) {
         Write-Host ""

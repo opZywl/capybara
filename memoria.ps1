@@ -35,8 +35,8 @@ function Invoke-Capybara([string]$script) {
 function Test-MemoryRepo { return (Test-Path -LiteralPath (Get-MemoryPath $repoRoot '.git')) }
 
 function Test-FaltaRestaurar {
+    if ((Read-Enviados $memRepo).Marca.Count -gt 0) { return $false }
     $casa = Join-Path $env:USERPROFILE '.claude'
-    if (Test-Path -LiteralPath (Join-Path $casa 'capybara-enviados.txt')) { return $false }
     $copia = Get-MemoryPath $repoRoot 'backups\global'
     foreach ($item in 'CLAUDE.md', 'skills', 'agents', 'commands') {
         foreach ($f in @(Get-ChildItem -Path (Join-Path $copia $item) -Recurse -File -ErrorAction SilentlyContinue)) {
@@ -75,7 +75,7 @@ switch ($acao.ToLower()) {
                 $env:GCM_INTERACTIVE = 'never'
             }
             Write-Host "Baixando as memorias de $url ..." -ForegroundColor Cyan
-            $saida = Invoke-Git clone $url $memRepo
+            $saida = Invoke-Git clone -c core.autocrlf=false $url $memRepo
             if ($gitEc -ne 0) {
                 Write-Host "Nao deu pra baixar. Nada foi ligado.`n$saida" -ForegroundColor Red
                 Write-Host 'Crie no seu GitHub um repositorio privado chamado capybara-memory e rode:' -ForegroundColor Yellow

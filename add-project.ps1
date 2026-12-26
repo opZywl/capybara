@@ -2,6 +2,7 @@
 #
 # Uso:
 #   add-project.cmd <path>             adiciona como extra_project (path completo)
+#   add-project.cmd <path> --nome <n>  usa a copia chamada <n> (junta com a de outro PC, ou de antes de mudar a pasta de lugar)
 #   add-project.cmd <path> --root      adiciona como scan_root (varre filhos pra resolver source)
 #   add-project.cmd <path> --watch     adiciona em scan_root + discovery.scan_paths (= --root + discover veria deste path)
 #   add-project.cmd --no-sync          pula sync apos adicionar
@@ -15,11 +16,14 @@ if (-not $repoRoot) { $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Pat
 $asRoot = $args -contains '--root'
 $asWatch = $args -contains '--watch'
 $noSync = $args -contains '--no-sync'
-$inputPath = $args | Where-Object { $_ -notlike '--*' } | Select-Object -First 1
+$ondeNome = [array]::IndexOf($args, '--nome')
+$nomePedido = if ($ondeNome -ge 0) { "$($args[$ondeNome + 1])" }
+$inputPath = for ($i = 0; $i -lt $args.Count; $i++) { if ($args[$i] -notlike '--*' -and ($ondeNome -lt 0 -or $i -ne $ondeNome + 1)) { $args[$i]; break } }
 
-if (-not $inputPath) {
+if (-not $inputPath -or ($ondeNome -ge 0 -and $nomePedido -notmatch '^[^-\\/:*?"<>|][^\\/:*?"<>|]*$')) {
     Write-Host "Uso:" -ForegroundColor Yellow
     Write-Host "  add-project.cmd <path>             adiciona como extra_project"
+    Write-Host "  add-project.cmd <path> --nome <n>  usa a copia chamada <n>, de outro PC ou de antes de mudar a pasta de lugar"
     Write-Host "  add-project.cmd <path> --root      adiciona como scan_root (varre filhos)"
     Write-Host "  add-project.cmd <path> --watch     adiciona em scan_root + discovery.scan_paths"
     Write-Host "  add-project.cmd <path> --no-sync   pula sync apos adicionar"
@@ -83,9 +87,19 @@ if ($asWatch -or $asRoot) {
         }
     }
 } else {
-    $name = Split-Path $abs -Leaf
+    $cfg = Read-SourcesConfig $repoRoot
+    $name = $nomePedido
+    if (-not $name) { $name = (Get-ProjectName -encoded (Get-CodigoDaPasta $abs) -repoRoot $repoRoot -scanRoots $cfg.scan_roots).Name }
+    $dono = Find-ProjetoLocal $name (Get-MemoryPath $repoRoot "backups\projects\$name") $cfg -SoCopia
+    if ($dono -and (Get-CodigoDaPasta $dono) -ne (Get-CodigoDaPasta $abs)) {
+        Write-Host "ERRO: $name ja e o nome de $dono. Escolha outro: add-project.cmd `"$abs`" --nome <nome>" -ForegroundColor Red
+        exit 1
+    }
     if (-not $raw.extra_projects) {
         $raw | Add-Member -NotePropertyName 'extra_projects' -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+    foreach ($p in @($raw.extra_projects.PSObject.Properties)) {
+        if ($p.Name -ne $name -and (Get-CodigoDaPasta "$($p.Value)") -eq (Get-CodigoDaPasta $abs)) { $raw.extra_projects.PSObject.Properties.Remove($p.Name) }
     }
     $existing = $raw.extra_projects.PSObject.Properties.Name -contains $name
     if ($existing) {

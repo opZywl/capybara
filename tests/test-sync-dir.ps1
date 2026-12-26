@@ -4,6 +4,7 @@
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $repoRoot 'lib-paths.ps1')
 $syncPs1 = if ($env:SYNC_PS1) { $env:SYNC_PS1 } else { Join-Path $repoRoot 'sync.ps1' }
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($syncPs1, [ref]$null, [ref]$null)
 foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
@@ -29,7 +30,15 @@ $src = Join-Path $base 'src'
 $dst = Join-Path $base 'dst'
 $antes = [datetime]::UtcNow.AddHours(-3)
 $memRepo = $base
-$lista = Join-Path $base 'enviados.txt'
+$casaReal = $env:USERPROFILE
+$env:USERPROFILE = Join-Path $base 'casa'
+$lista = Join-Path $env:USERPROFILE '.claude\capybara-enviados.txt'
+New-Item -ItemType Directory -Force -Path (Join-Path $base '.git'), (Split-Path $lista -Parent) | Out-Null
+$enviadosAntes = New-Enviados
+$enviadosAgora = New-Enviados
+$enviadosPastas = [System.Collections.Generic.List[string]]::new()
+$maisNovos = [System.Collections.Generic.HashSet[string]]::new()
+$emDia = [System.Collections.Generic.HashSet[string]]::new()
 
 try {
     Write-Arq "$src\igual.md" 'mesmo conteudo'
@@ -54,8 +63,15 @@ try {
     Write-Arq "$dst\SOURCE.txt" 'C:\algum\lugar'
     Write-Arq "$dst\.trash\y.md" 'lixo'
     Write-Arq "$dst\de-outro-pc.md" 'nunca passou por aqui'
-    Write-Arq $lista "dst/sobrando.md`ndst/igual.md`nglobal/settings.json`noutra/pasta.md`n"
-    Read-Enviados $lista
+    Write-Arq "$src\mudou-la.md" 'versao velha'
+    Write-Arq "$dst\mudou-la.md" 'versao nova, de outro PC'
+    Write-Arq "$dst\apagado-aqui-mudou-la.md" 'versao nova, de outro PC'
+    $velha = Get-FileSha256 "$src\mudou-la.md"
+    Set-Enviado $enviadosAntes 'dst/sobrando.md' (Get-FileSha256 "$dst\sobrando.md") ''
+    Set-Enviado $enviadosAntes 'dst/igual.md' (Get-FileSha256 "$dst\igual.md") ''
+    Set-Enviado $enviadosAntes 'dst/mudou-la.md' $velha (Get-EstadoArquivo "$src\mudou-la.md")
+    Set-Enviado $enviadosAntes 'dst/apagado-aqui-mudou-la.md' $velha ''
+    Set-Enviado $enviadosAntes 'outra/pasta.md' $velha '12:34'
 
     $travas = @(
         [IO.File]::Open("$src\travado-tamanho.md", 'Open', 'Read', 'None'),
@@ -68,6 +84,7 @@ try {
         try { $n = Sync-Dir $src $dst $true } catch { $erro = $_ }
         Check "dry: nao abre arquivo quando tamanho e data decidem ($erro)" (-not $erro)
         Check "dry: conta 6 mudancas (veio $n)" ($n -eq 6)
+        Check "dry: o que mudou em outro PC e aqui nao, so avisa (veio $($maisNovos -join ' '))" ("$maisNovos" -eq 'dst/mudou-la.md')
         $erro = $null
         $n = $null
         try { $n = Sync-Dir $src $dst $true $true } catch { $erro = $_ }
@@ -78,13 +95,17 @@ try {
 
     $n = Sync-Dir $src $dst $false
     Check "real: conta 6 mudancas (veio $n)" ($n -eq 6)
-    $esperado = @(Get-ChildItem $src -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' } | ForEach-Object { $_.FullName.Substring($src.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
-    $obtido = @(Get-ChildItem $dst -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' -and $_.Name -notin 'SOURCE.txt', 'de-outro-pc.md' } | ForEach-Object { $_.FullName.Substring($dst.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
+    $esperado = @(Get-ChildItem $src -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' -and $_.Name -ne 'mudou-la.md' } | ForEach-Object { $_.FullName.Substring($src.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
+    $obtido = @(Get-ChildItem $dst -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.(staging|trash)[\\/]' -and $_.Name -notin 'SOURCE.txt', 'de-outro-pc.md', 'mudou-la.md', 'apagado-aqui-mudou-la.md' } | ForEach-Object { $_.FullName.Substring($dst.Length) + '=' + [IO.File]::ReadAllText($_.FullName) }) | Sort-Object
     Check 'real: backup fica igual a origem' (($esperado -join '|') -eq ($obtido -join '|'))
     Check 'real: preserva SOURCE.txt, .trash e o que este PC nunca mandou' ((Test-Path "$dst\SOURCE.txt") -and (Test-Path "$dst\.trash\y.md") -and (Test-Path "$dst\de-outro-pc.md"))
-    Save-Enviados $lista
-    $anotado = [IO.File]::ReadAllText($lista)
-    Check 'lista: anota o que mandou, esquece o apagado e guarda as pastas que nao passaram agora' ($anotado -match '(?m)^dst/sub/dir/profundo\.md$' -and $anotado -notmatch 'sobrando' -and $anotado -match '(?m)^outra/pasta\.md$' -and $anotado -notmatch 'de-outro-pc')
+    Check 'real: a versao nova do outro PC continua na copia' ([IO.File]::ReadAllText("$dst\mudou-la.md") -match 'versao nova')
+    Check 'real: apagado aqui e mudado no outro PC nao sai da copia' (Test-Path "$dst\apagado-aqui-mudou-la.md")
+    Save-Enviados
+    $anotado = (Read-Enviados $memRepo).Marca
+    Check 'lista: anota o que mandou, esquece o apagado e guarda as pastas que nao passaram agora' ($anotado['dst/sub/dir/profundo.md'] -eq (Get-FileSha256 "$src\sub\dir\profundo.md") -and -not $anotado['dst/sobrando.md'] -and $anotado['outra/pasta.md'] -eq $velha -and -not $anotado['dst/de-outro-pc.md'])
+    [IO.File]::WriteAllText("$base\.git\capybara-id", 'outra copia')
+    Check 'lista: nao vale para uma copia baixada de novo' ((Read-Enviados $memRepo).Marca.Count -eq 0)
     Check 'real: nao copia .staging' (-not (Test-Path "$dst\.staging"))
     $n = Sync-Dir $src $dst $false
     Check "real: segunda passada sem mudanca (veio $n)" ($n -eq 0)
@@ -101,6 +122,7 @@ try {
     Check 'Sync-File: mesmo tamanho e conteudo diferente conta' ((Sync-File $fa $fb $false) -eq 1)
     Check 'Sync-File: conteudo copiado' ([IO.File]::ReadAllText($fb) -eq '{"a":2}')
     Remove-Item $fa
+    $enviadosAntes = $enviadosAgora
     Check 'Sync-File: origem apagada remove o backup' (((Sync-File $fa $fb $false) -eq 1) -and -not (Test-Path $fb))
 
     $arv = Join-Path $base 'arvore'
@@ -147,6 +169,7 @@ try {
         cmd /c rmdir /s /q "\\?\$arv\longa"
     }
 } finally {
+    $env:USERPROFILE = $casaReal
     Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
 }
 

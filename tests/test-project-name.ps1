@@ -48,6 +48,12 @@ try {
     $r = Get-ProjectName -encoded "$encRaiz-gamma-proj" -repoRoot $fake -scanRoots $roots
     Check 'walk no scan root' ($r.Name -eq 'gamma_proj' -and $r.SourcePath -eq (Join-Path $raiz 'gamma_proj'))
 
+    Check 'codigo da raiz do disco, com e sem barra' ((Get-CodigoDaPasta 'D:\') -eq 'd--' -and (Get-CodigoDaPasta 'D:') -eq 'd--' -and (Get-CodigoDaPasta 'D:\dev\') -eq 'd--dev')
+    New-Item -ItemType Directory -Force -Path (Join-Path $raiz 'LISTA-COMPRAS') | Out-Null
+    Check "o nome vem como esta gravado na copia ($((Get-ProjectName -encoded "$encRaiz-LISTA-COMPRAS" -repoRoot $fake -scanRoots $roots).Name))" ((Get-ProjectName -encoded "$encRaiz-LISTA-COMPRAS" -repoRoot $fake -scanRoots $roots).Name -ceq 'Lista-Compras')
+    Remove-Item (Join-Path $raiz 'LISTA-COMPRAS')
+    $script:ProjectNameCache.Clear()
+
     $r = Get-ProjectName -encoded "$encRaiz-admin-core" -repoRoot $fake -scanRoots $roots
     Check "sem a pasta de origem, casa com a pasta do backup de mesmo nome codificado ($($r.Name))" ($r.Name -eq 'admin.core' -and -not $r.SourcePath)
     Check 'pasta do backup com SOURCE.txt de outra maquina e de outra maquina' (Test-OtherMachineProject $r $bp)

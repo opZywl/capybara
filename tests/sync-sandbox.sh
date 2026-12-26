@@ -24,12 +24,20 @@ check() {
     fi
 }
 
-RAIZ="${BASE}/capybara"
-MEM="${BASE}/capybara-memory"
+usa_pc() {
+    local pasta="$BASE"
+    [[ "$1" == "1" ]] || pasta="${BASE}/pc$1"
+    RAIZ="${pasta}/capybara"
+    MEM="${pasta}/capybara-memory"
+    FHOME="${pasta}/home"
+    LOGS="${RAIZ}/logs"
+}
+
+real() { (cd "$1" && { pwd -W 2>/dev/null || pwd -P; }); }
+
+usa_pc 1
 ORIGIN="${BASE}/capybara-memory.git"
-FHOME="${BASE}/home"
 BIN="${BASE}/bin"
-LOGS="${RAIZ}/logs"
 TRAVA="${LOGS}/sync.lock.d"
 PENDENTE="${LOGS}/sync.pending"
 GIT_REAL="$(command -v git)"
@@ -80,6 +88,17 @@ outro_pc_muda() {
     printf '%s\n' "$1" > "${BASE}/outro/backups/global/CLAUDE.md"
     git -C "${BASE}/outro" commit -q -m outro -- backups
     git -C "${BASE}/outro" push -q origin main 2>/dev/null
+}
+
+# Outro PC com o mesmo capybara e a mesma copia, e os projetos em $1
+cria_pc2() {
+    local de="$RAIZ"
+    usa_pc 2
+    mkdir -p "$LOGS" "$FHOME/.claude" "$1"
+    cp "$de"/*.sh "$RAIZ/"
+    if [[ -d "$de/.git" ]]; then git -c init.defaultBranch=main init -q "$RAIZ"; fi
+    printf '{"scan_roots": ["%s"], "extra_projects": {}}\n' "$(real "$1")" > "$RAIZ/sources.json"
+    git clone -q "$ORIGIN" "$MEM" 2>/dev/null
 }
 
 fim_da_suite() {

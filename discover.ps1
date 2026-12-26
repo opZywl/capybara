@@ -91,7 +91,7 @@ Write-Host "Escaneando $($scanTargets.Count) path(s)..." -ForegroundColor DarkGr
 foreach ($target in $scanTargets) {
     $found = @(Find-ProjectDirs -root $target -markers $discCfg.markers -excludePatterns $discCfg.exclude -maxDepth $maxDepth)
     foreach ($f in $found) {
-        $name = Split-Path $f -Leaf
+        $name = Get-NomeDaCopia $f $repoRoot $cfg.scan_roots
         if ($name -eq $selfName) { continue }
         if (-not $fsProjects.ContainsKey($name)) {
             $fsProjects[$name] = $f

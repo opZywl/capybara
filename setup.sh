@@ -15,7 +15,8 @@ echo "Pasta codificada do Claude: $ENCODED"
 # sources.json default
 SRC_CFG="${REPO_ROOT}/sources.json"
 if [[ ! -f "$SRC_CFG" ]]; then
-    DEFAULT_ROOT="$(dirname "$ABS_PATH")"
+    caminho_pra_guardar "$(dirname "$ABS_PATH")"
+    DEFAULT_ROOT="${REPLY//\\//}"
     cat > "$SRC_CFG" <<EOF
 {
   "scan_roots": ["${DEFAULT_ROOT}"],
@@ -27,30 +28,45 @@ fi
 
 GUARDA="${HOME}/.claude/capybara-antes/$(date +%Y%m%d-%H%M%S)"
 GUARDADOS=0
+SO_DAQUI=0
+TRAZIDOS=0
+
+guarda_antes() {
+    mkdir -p "$(dirname "$GUARDA/$2")"
+    cp -f "$1" "$GUARDA/$2"
+    GUARDADOS=$((GUARDADOS + 1))
+}
 
 restaura_arquivo() {
-    local src="$1" dst="$2" nome="$3"
+    local src="$1" dst="$2" nome="$3" chave="$4" marca daqui
+    marca="$(marca_de "$src")"
     if [[ -e "$dst" ]]; then
-        cmp -s "$src" "$dst" && return 0
-        mkdir -p "$(dirname "$GUARDA/$nome")"
-        cp -f "$dst" "$GUARDA/$nome"
-        GUARDADOS=$((GUARDADOS + 1))
-    else
-        mkdir -p "$(dirname "$dst")"
+        daqui="$(marca_de "$dst")"
+        if [[ "$daqui" == "$marca" ]]; then ENVIADO["$chave"]="$marca"; return 0; fi
+        if [[ "${ENVIADO["$chave"]:-}" == "$marca" ]]; then SO_DAQUI=$((SO_DAQUI + 1)); return 0; fi
+        if ! sem_mudanca_aqui "$mem_repo" "$chave" "$dst" "$daqui"; then
+            [[ -n "$nome" ]] || return 0
+            guarda_antes "$dst" "$nome"
+        fi
     fi
+    mkdir -p "$(dirname "$dst")"
     cp -f "$src" "$dst"
+    ENVIADO["$chave"]="$marca"
+    TRAZIDOS=$((TRAZIDOS + 1))
 }
 
 restaura_pasta() {
-    local src="${1%/}" dst="$2" nome="$3" f
+    local src="${1%/}" dst="$2" nome="$3" chave="$4" f
     while IFS= read -r -d '' f; do
-        restaura_arquivo "$f" "$dst/${f#"$src"/}" "$nome/${f#"$src"/}"
+        restaura_arquivo "$f" "$dst/${f#"$src"/}" "$nome/${f#"$src"/}" "$chave/${f#"$src"/}"
     done < <(find "$src" -type f -print0)
 }
 
 restaurar_memorias() {
-    local mem_repo
+    local mem_repo chave
     mem_repo="$(get_memory_repo "$REPO_ROOT")"
+    le_enviados "$mem_repo"
+    carrega_indice "$REPO_ROOT"
     CLAUDE_HOME="${HOME}/.claude"
     TARGET_MEMORY="${CLAUDE_HOME}/projects/${ENCODED}/memory"
     if [[ ! -d "$TARGET_MEMORY" ]]; then
@@ -64,12 +80,14 @@ restaurar_memorias() {
     SKIPPED=0
     CONSOLIDADA="$(padrao_consolidada "${mem_repo}/backups/projects")" || CONSOLIDADA='^$'
     for proj_dir in "${mem_repo}/backups/projects/"*/; do
-        proj="$(basename "$proj_dir")"
+        [[ -d "$proj_dir" ]] || continue
+        proj="${proj_dir%/}"
+        proj="${proj##*/}"
         mem_dir="${proj_dir}memory"
         if [[ -d "$mem_dir" ]]; then
             for f in "$mem_dir"/*.md; do
                 [[ -e "$f" ]] || continue
-                fname="$(basename "$f")"
+                fname="${f##*/}"
                 [[ "$fname" == "MEMORY.md" || "$fname" =~ $CONSOLIDADA ]] && continue
                 cp -f "$f" "${TARGET_MEMORY}/${proj}__${fname}"
                 COPIED=$((COPIED + 1))
@@ -94,12 +112,13 @@ restaurar_memorias() {
     done
 
     MEMORY_MD="${TARGET_MEMORY}/MEMORY.md"
+    if [[ -f "$MEMORY_MD" ]] && ! indice_gerado "$MEMORY_MD"; then guarda_antes "$MEMORY_MD" memoria-do-capybara/MEMORY.md; fi
     INDEX_TMP="$(mktemp)"
 
     # Indexar: file|proj|short|type|description
     for f in "$TARGET_MEMORY"/*__*.md; do
         [[ -e "$f" ]] || continue
-        fname="$(basename "$f")"
+        fname="${f##*/}"
         proj="${fname%%__*}"
         short="${fname#*__}"
         type_val="$(read_frontmatter_field "$f" 'type' 2>/dev/null || echo "")"
@@ -169,50 +188,65 @@ restaurar_memorias() {
         src="${GLOBAL_BK}/${sub}"
         dst="${CLAUDE_HOME}/${sub}"
         if [[ -d "$src" ]]; then
-            n="$(find "$src" -type f 2>/dev/null | wc -l)"
-            if [[ "$n" -gt 0 ]]; then
-                restaura_pasta "$src" "$dst" "$sub"
-                echo "  Restaurado: ~/.claude/${sub} (${n} arquivos)"
-            fi
+            TRAZIDOS=0
+            restaura_pasta "$src" "$dst" "$sub" "backups/global/$sub"
+            if [[ "$TRAZIDOS" -gt 0 ]]; then echo "  Restaurado: ~/.claude/${sub} (${TRAZIDOS} arquivos)"; fi
         fi
     done
     if [[ -f "${GLOBAL_BK}/CLAUDE.md" ]]; then
-        restaura_arquivo "${GLOBAL_BK}/CLAUDE.md" "${CLAUDE_HOME}/CLAUDE.md" CLAUDE.md
-        echo "  Restaurado: ~/.claude/CLAUDE.md"
+        TRAZIDOS=0
+        restaura_arquivo "${GLOBAL_BK}/CLAUDE.md" "${CLAUDE_HOME}/CLAUDE.md" CLAUDE.md backups/global/CLAUDE.md
+        if [[ "$TRAZIDOS" -gt 0 ]]; then echo "  Restaurado: ~/.claude/CLAUDE.md"; fi
     fi
 
     echo
     echo "Restaurando memoria e skills/agents/commands per-projeto..."
-    mapfile -t SCAN_ROOTS < <(read_scan_roots "$REPO_ROOT")
     restored=0
     for bp in "${mem_repo}/backups/projects/"*/; do
-        proj="$(basename "$bp")"
-        target="$(find_projeto_local "$proj" "${bp%/}" "${SCAN_ROOTS[@]}")" || continue
+        [[ -d "$bp" ]] || continue
+        proj="${bp%/}"
+        proj="${proj##*/}"
+        acha_local "$proj" || continue
+        target="$LOCAL"
+        encoded="$(encode_name "$target")"
+        acha_projeto "$encoded"
+        [[ "${PROJ_NOME,,}" == "${proj,,}" ]] || continue
+        codigo_comparavel "$encoded"
+        da_copia="${REPLY}|backups/projects/${proj}"
 
-        live="${CLAUDE_HOME}/projects/$(encode_name "$target")/memory"
-        n=0
+        live="${CLAUDE_HOME}/projects/${encoded}/memory"
+        gerado=0
+        if indice_gerado "${live}/MEMORY.md"; then gerado=1; fi
+        TRAZIDOS=0
         while IFS= read -r -d '' f; do
-            [[ -e "${live}/${f##*/}" ]] && continue
-            mkdir -p "$live"
-            cp "$f" "${live}/${f##*/}"
-            n=$((n + 1))
+            fname="${f##*/}"
+            if [[ "$gerado" == "1" && ( "$fname" == MEMORY.md || "$fname" =~ $CONSOLIDADA ) ]]; then continue; fi
+            restaura_arquivo "$f" "${live}/${fname}" '' "${da_copia}/memory/${fname}"
         done < <(find "${bp%/}/memory" -maxdepth 1 -type f -print0 2>/dev/null)
-        if [[ "$n" -gt 0 ]]; then
-            echo "  Restaurado: ${live#"$HOME"/} (${n} arquivos)"
+        if [[ "$TRAZIDOS" -gt 0 ]]; then
+            echo "  Restaurado: ${live#"$HOME"/} (${TRAZIDOS} arquivos)"
             restored=$((restored + 1))
         fi
 
         for sub in skills agents commands; do
             src_sub="${bp%/}/${sub}"
             [[ -d "$src_sub" ]] || continue
-            n="$(find "$src_sub" -type f 2>/dev/null | wc -l)"
-            [[ "$n" -gt 0 ]] || continue
-            restaura_pasta "$src_sub" "${target}/.claude/${sub}" "projetos/${proj}/${sub}"
-            echo "  Restaurado: ${proj}/.claude/${sub} (${n} arquivos)"
+            TRAZIDOS=0
+            restaura_pasta "$src_sub" "${target}/.claude/${sub}" "projetos/${proj}/${sub}" "${da_copia}/${sub}"
+            [[ "$TRAZIDOS" -gt 0 ]] || continue
+            echo "  Restaurado: ${proj}/.claude/${sub} (${TRAZIDOS} arquivos)"
             restored=$((restored + 1))
         done
     done
     [[ "$restored" -eq 0 ]] && echo "  (nada per-projeto pra restaurar)"
+    INDEX_TMP="$(mktemp)"
+    for chave in "${!ENVIADO[@]}"; do printf '%s  %s\n' "${ENVIADO["$chave"]}" "$chave" >> "$INDEX_TMP"; done
+    guarda_enviados "$mem_repo" "$INDEX_TMP"
+    rm -f "$INDEX_TMP"
+    if [[ "$SO_DAQUI" -gt 0 ]]; then
+        echo
+        echo "${SO_DAQUI} arquivo(s) voce mudou neste PC e ainda nao enviou. Ficaram como estao. Para enviar: bash sync.sh"
+    fi
     if [[ "$GUARDADOS" -gt 0 ]]; then
         echo
         echo "${GUARDADOS} arquivo(s) deste PC eram diferentes do backup. A versao daqui ficou em ${GUARDA}"
@@ -230,10 +264,10 @@ fi
 echo
 echo "Instalando skills Capybara globais..."
 if [[ -f "${REPO_ROOT}/skills.sh" ]]; then
-    if command -v pwsh >/dev/null 2>&1 || command -v powershell.exe >/dev/null 2>&1; then
+    if [[ -n "$NO_WINDOWS" ]] || command -v pwsh >/dev/null 2>&1; then
         bash "${REPO_ROOT}/skills.sh" install || echo "  AVISO: skills.sh install falhou"
     else
-        echo "  PowerShell nao encontrado; rode skills.cmd install no Windows ou instale pwsh."
+        bash "${REPO_ROOT}/skills.sh" install | sed 's/^/  /' || true
     fi
 else
     echo "  skills.sh nao encontrado; pulando"

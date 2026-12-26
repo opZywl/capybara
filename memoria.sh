@@ -12,8 +12,10 @@ CFG="${REPO_ROOT}/sources.json"
 MEM_REPO="$(get_memory_repo "$REPO_ROOT")"
 
 grava_sync() {
-    [[ -f "$CFG" ]] || printf '{\n  "scan_roots": ["%s"],\n  "extra_projects": {}\n}\n' "$(dirname "$REPO_ROOT")" > "$CFG"
-    python3 - "$CFG" "$1" <<'PY'
+    pede_python || return 1
+    caminho_pra_guardar "$(dirname "$REPO_ROOT")"
+    [[ -f "$CFG" ]] || printf '{\n  "scan_roots": ["%s"],\n  "extra_projects": {}\n}\n' "${REPLY//\\//}" > "$CFG"
+    "$PYTHON_DAQUI" - "$CFG" "$1" <<'PY'
 import json, sys
 p, ligado = sys.argv[1], sys.argv[2] == '1'
 with open(p, encoding='utf-8-sig') as f:
@@ -26,7 +28,8 @@ PY
 
 falta_restaurar() {
     local casa="${HOME}/.claude" copia="${MEM_REPO}/backups/global" item f
-    [[ -f "${casa}/capybara-enviados.txt" ]] && return 1
+    le_enviados "$MEM_REPO"
+    [[ "${#ENVIADO[@]}" -gt 0 ]] && return 1
     for item in CLAUDE.md skills agents commands; do
         while IFS= read -r -d '' f; do
             [[ -e "${casa}/${f#"$copia"/}" ]] || return 0
@@ -52,7 +55,7 @@ case "${1:-status}" in
                 export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
             fi
             echo "Baixando as memorias de ${url} ..."
-            if ! git clone "$url" "$MEM_REPO"; then
+            if ! git clone -c core.autocrlf=false "$url" "$MEM_REPO"; then
                 echo "Nao deu pra baixar. Nada foi ligado."
                 echo "Crie no seu GitHub um repositorio privado chamado capybara-memory e rode:"
                 echo "  bash memoria.sh ligar https://github.com/SEU-USUARIO/capybara-memory.git"

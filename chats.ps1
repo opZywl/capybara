@@ -26,20 +26,6 @@ $chatProjects = @($cfg.chat_projects)
 
 function Format-MB($bytes) { "{0:N1}MB" -f ($bytes / 1MB) }
 
-function Resolve-LocalProject {
-    param([string]$projName)
-    $srcFile = Join-Path (Join-Path $bpRoot $projName) "SOURCE.txt"
-    if (Test-Path $srcFile) {
-        $cached = (Get-Content $srcFile -Raw -ErrorAction SilentlyContinue).Trim()
-        if ($cached -and (Test-Path $cached)) { return $cached }
-    }
-    foreach ($root in $cfg.scan_roots) {
-        $cand = Join-Path $root $projName
-        if (Test-Path $cand) { return $cand }
-    }
-    return $null
-}
-
 switch ($mode.ToLower()) {
     'backup' {
         Write-Host "Backup de chats delega pro sync (captura + commit + push)..." -ForegroundColor Cyan
@@ -59,12 +45,12 @@ switch ($mode.ToLower()) {
         foreach ($p in $projects) {
             $chatsDir = Join-Path $p.FullName "chats"
             if (-not (Test-Path $chatsDir)) { continue }
-            $target = Resolve-LocalProject $p.Name
+            $target = Find-ProjetoLocal $p.Name $p.FullName $cfg
             if (-not $target) {
                 Write-Host "  - $($p.Name): projeto nao encontrado neste PC (pula; clone e rode de novo)" -ForegroundColor DarkYellow
                 continue
             }
-            $encoded = Get-EncodedName $target
+            $encoded = Get-CodigoDaPasta $target
             $liveDir = Join-Path $claudeProjects $encoded
             $n = Restore-ProjectChats $chatsDir $liveDir $false
             if ($n -gt 0) {

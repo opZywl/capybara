@@ -70,9 +70,12 @@ if [[ "$TOTAL" -eq 0 ]]; then
     exit 0
 fi
 
+[[ "$USE_BACKUP" == "1" ]] || carrega_indice "$REPO_ROOT"
 for proj in "${!BY_PROJECT[@]}"; do
-    count=$(echo -n "${BY_PROJECT[$proj]}" | grep -c '^' || true)
-    echo "## $proj ($count ocorrencia(s))"
+    count=$(echo -n "${BY_PROJECT["$proj"]}" | grep -c '^' || true)
+    PROJ_NOME="$proj"
+    [[ "$USE_BACKUP" == "1" ]] || acha_projeto "$proj"
+    echo "## $PROJ_NOME ($count ocorrencia(s))"
     last_file=""
     while IFS='|' read -r memfile line; do
         [[ -z "$memfile" ]] && continue
@@ -81,7 +84,7 @@ for proj in "${!BY_PROJECT[@]}"; do
             last_file="$memfile"
         fi
         echo "    $line"
-    done <<< "${BY_PROJECT[$proj]}"
+    done <<< "${BY_PROJECT["$proj"]}"
     echo
 done
 

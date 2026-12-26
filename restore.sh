@@ -39,7 +39,7 @@ if BLOQUEIO="$(memoria_bloqueio "$REPO_ROOT")"; then
     exit 1
 fi
 
-mapfile -t SCAN_ROOTS < <(read_scan_roots "$REPO_ROOT")
+carrega_indice "$REPO_ROOT"
 
 restore_one() {
     local proj_name="$1"
@@ -50,9 +50,12 @@ restore_one() {
     fi
 
     local src_path
-    if ! src_path="$(find_projeto_local "$proj_name" "$bp" "${SCAN_ROOTS[@]}")"; then
+    if acha_local "$proj_name"; then
+        src_path="$LOCAL"
+    else
         src_path="${SCAN_ROOTS[0]}/${proj_name}"
         echo "AVISO: a pasta de $proj_name nao esta neste PC. A memoria vai valer quando o projeto estiver em $src_path"
+        echo "       Vai ficar em outra pasta? Baixe o projeto, rode bash add-project.sh <pasta> --nome $proj_name e restaure de novo."
     fi
 
     local encoded

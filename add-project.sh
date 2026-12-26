@@ -3,6 +3,7 @@
 #
 # Uso:
 #   bash add-project.sh <path>             adiciona como extra_project
+#   bash add-project.sh <path> --nome <n>  usa a copia chamada <n> (junta com a de outro PC, ou de antes de mudar a pasta de lugar)
 #   bash add-project.sh <path> --root      adiciona como scan_root (varre filhos)
 #   bash add-project.sh <path> --watch     adiciona em scan_root + discovery.scan_paths
 #   bash add-project.sh <path> --no-sync   pula sync apos adicionar
@@ -10,24 +11,34 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "${REPO_ROOT}/lib-paths.sh"
 SRC_CFG="${REPO_ROOT}/sources.json"
 
 AS_ROOT=0
 AS_WATCH=0
 NO_SYNC=0
 INPUT=""
-for arg in "$@"; do
-    case "$arg" in
+NOME=""
+NOME_RUIM=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
         --root) AS_ROOT=1 ;;
         --watch) AS_WATCH=1 ;;
         --no-sync) NO_SYNC=1 ;;
-        *) [[ -z "$INPUT" ]] && INPUT="$arg" ;;
+        --nome)
+            NOME="${2:-}"
+            [[ "$NOME" =~ ^[^-/\\:*?\"\<\>\|][^/\\:*?\"\<\>\|]*$ ]] || NOME_RUIM=1
+            if [[ $# -gt 1 ]]; then shift; fi
+            ;;
+        *) if [[ -z "$INPUT" ]]; then INPUT="$1"; fi ;;
     esac
+    shift
 done
 
-if [[ -z "$INPUT" ]]; then
+if [[ -z "$INPUT" || "$NOME_RUIM" == "1" ]]; then
     echo "Uso:"
     echo "  bash add-project.sh <path>             adiciona como extra_project"
+    echo "  bash add-project.sh <path> --nome <n>  usa a copia chamada <n>, de outro PC ou de antes de mudar a pasta de lugar"
     echo "  bash add-project.sh <path> --root      adiciona como scan_root"
     echo "  bash add-project.sh <path> --watch     adiciona em scan_root + discovery.scan_paths"
     echo "  bash add-project.sh <path> --no-sync   pula sync apos adicionar"
@@ -38,38 +49,74 @@ if [[ ! -d "$INPUT" ]]; then
     echo "ERRO: path nao existe: $INPUT"
     exit 1
 fi
-ABS="$(cd "$INPUT" && pwd)"
-
-if [[ ! -f "$SRC_CFG" ]]; then
-    printf '{"scan_roots": ["%s"], "extra_projects": {}}\n' "$(dirname "$REPO_ROOT")" > "$SRC_CFG"
-fi
-
-if [[ "$AS_WATCH" == "1" || "$AS_ROOT" == "1" ]]; then
-    python3 -c "
-import json, sys
-p, abs_path, as_watch = sys.argv[1], sys.argv[2], sys.argv[3] == '1'
-with open(p, encoding='utf-8-sig') as f: d = json.load(f)
-roots = d.setdefault('scan_roots', [])
-if abs_path not in roots: roots.append(abs_path)
-if as_watch:
-    disc = d.setdefault('discovery', {})
-    scan = disc.setdefault('scan_paths', [])
-    if abs_path not in scan: scan.append(abs_path)
-with open(p, 'w', encoding='utf-8') as f: json.dump(d, f, indent=2)
-" "$SRC_CFG" "$ABS" "$AS_WATCH"
-    echo "Adicionado em scan_roots: $ABS"
-    [[ "$AS_WATCH" == "1" ]] && echo "Adicionado em discovery.scan_paths: $ABS"
+if [[ -n "$NO_WINDOWS" ]]; then
+    ABS="$(cd "$INPUT" && pwd -W)"
+    ABS="${ABS//\//\\}"
 else
-    name="$(basename "$ABS")"
-    python3 -c "
-import json, sys
-p, name, abs_path = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(p, encoding='utf-8-sig') as f: d = json.load(f)
-d.setdefault('extra_projects', {})[name] = abs_path
-with open(p, 'w', encoding='utf-8') as f: json.dump(d, f, indent=2)
-" "$SRC_CFG" "$name" "$ABS"
-    echo "Adicionado em extra_projects: $name -> $ABS"
+    ABS="$(cd "$INPUT" && pwd -P)"
 fi
+pede_python || exit 1
+
+if sources_quebrado "$REPO_ROOT"; then
+    echo "ERRO: sources.json invalido, nada foi mudado. Conserte o arquivo e rode de novo: $SRC_CFG"
+    exit 1
+fi
+
+carrega_indice "$REPO_ROOT"
+if [[ "$AS_WATCH" == "0" && "$AS_ROOT" == "0" ]]; then
+    codigo_da_pasta "$ABS"
+    CODIGO="$REPLY"
+    if [[ -z "$NOME" ]]; then
+        acha_projeto "$(encode_name "$ABS")"
+        NOME="$PROJ_NOME"
+    fi
+    if acha_local "$NOME" so_copia; then
+        codigo_da_pasta "$LOCAL"
+        if [[ "$REPLY" != "$CODIGO" ]]; then
+            echo "ERRO: $NOME ja e o nome de $LOCAL. Escolha outro: bash add-project.sh \"$ABS\" --nome <nome>"
+            exit 1
+        fi
+    fi
+fi
+
+caminho_pra_guardar "${SCAN_ROOTS[0]}"
+"$PYTHON_DAQUI" - "$SRC_CFG" "$ABS" "$REPLY" "$AS_ROOT" "$AS_WATCH" "$NOME" <<'PY'
+import json, os, re, sys
+
+cfg, pasta, raiz, como_raiz, vigia, nome = sys.argv[1:]
+
+def igual(a, b):
+    a, b = (str(x).replace('\\', '/').rstrip('/') for x in (a, b))
+    return a == b or (re.match('[A-Za-z]:', b) is not None and a.lower() == b.lower())
+
+def diz(texto):
+    sys.stdout.buffer.write((texto + '\n').encode())
+
+def soma(lista, onde):
+    if any(igual(x, pasta) for x in lista):
+        diz(f'Ja existia em {onde}: {pasta}')
+    else:
+        lista.append(pasta)
+        diz(f'Adicionado em {onde}: {pasta}')
+
+d = {'scan_roots': [raiz], 'extra_projects': {}}
+if os.path.exists(cfg):
+    with open(cfg, encoding='utf-8-sig') as f:
+        d = json.load(f)
+if '1' in (como_raiz, vigia):
+    raizes = d.get('scan_roots') or []
+    d['scan_roots'] = [raizes] if isinstance(raizes, str) else raizes
+    soma(d['scan_roots'], 'scan_roots')
+    if vigia == '1':
+        soma(d.setdefault('discovery', {}).setdefault('scan_paths', []), 'discovery.scan_paths')
+else:
+    extras = d.get('extra_projects') or {}
+    d['extra_projects'] = {n: p for n, p in extras.items() if n.lower() != nome.lower() and not igual(p, pasta)}
+    d['extra_projects'][nome] = pasta
+    diz(f'Adicionado em extra_projects: {nome} -> {pasta}')
+with open(cfg, 'w', encoding='utf-8') as f:
+    json.dump(d, f, indent=2, ensure_ascii=False)
+PY
 
 if [[ "$NO_SYNC" == "0" ]]; then
     echo

@@ -18,8 +18,12 @@ $tests = @(
     'test-sync-lock.ps1',
     'test-sync-conflito.ps1',
     'test-sync-dois-pcs.ps1',
+    'test-dois-pcs-conteudo.ps1',
+    'test-nomes-iguais.ps1',
     'test-memoria.ps1',
-    'test-memoria-pc-novo.ps1'
+    'test-memoria-pc-novo.ps1',
+    'test-update.ps1',
+    'test-instalador.ps1'
 )
 
 $total = 0

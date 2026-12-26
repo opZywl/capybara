@@ -65,7 +65,8 @@ roda
 check "commit que falhou vai no envio seguinte, mesmo sem novidade ($(copia))" test "$EC $(copia | grep -o commands/c.md)" = "0 commands/c.md"
 
 mkdir -p "${BASE}/area de projetos/loja_virtual"
-loja="$(cd "${BASE}/area de projetos/loja_virtual" && { pwd -W 2>/dev/null || pwd; })"
+loja="$(real "${BASE}/area de projetos/loja_virtual")"
+printf '{ "scan_roots": ["%s"] }\n' "$(real "${BASE}/area de projetos")" > "$RAIZ/sources.json"
 . "$RAIZ/lib-paths.sh"
 viva="$FHOME/.claude/projects/$(encode_name "$loja")/memory"
 mkdir -p "$viva"

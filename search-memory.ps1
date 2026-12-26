@@ -56,6 +56,7 @@ Write-Host "Buscando `"$term`" em $sourceLabel" -ForegroundColor Cyan
 Write-Host ("=" * 70)
 Write-Host ""
 
+$cfg = Read-SourcesConfig $repoRoot
 $matches = @()
 $files = if ($useBackup) {
     Get-ChildItem $searchRoot -Recurse -File -Filter '*.md' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*\memory\*' }
@@ -72,7 +73,7 @@ foreach ($file in $files) {
         $memFile = $parts[-1]
     } else {
         $encoded = $parts[0]
-        $info = Get-ProjectName -encoded $encoded -repoRoot $repoRoot -scanRoots @()
+        $info = Get-ProjectName -encoded $encoded -repoRoot $repoRoot -scanRoots $cfg.scan_roots
         $projName = $info.Name
         $memFile = $parts[-1]
     }

@@ -27,11 +27,11 @@ if (-not (Test-Path $bp)) {
 $cfg = Read-SourcesConfig $repoRoot
 $srcPath = Find-ProjetoLocal $projName $bp $cfg
 if (-not $srcPath) {
-    Write-Host "Nao achei source path pra $projName. Verifique SOURCE.txt ou sources.json." -ForegroundColor Red
+    Write-Host "Nao achei a pasta de $projName neste PC. Para indicar: add-project.cmd <pasta> --nome $projName" -ForegroundColor Red
     exit 1
 }
 
-$encoded = Get-EncodedName $srcPath
+$encoded = Get-CodigoDaPasta $srcPath
 $srcMem = Join-Path $env:USERPROFILE ".claude\projects\$encoded\memory"
 
 if ($args.Count -eq 1) {

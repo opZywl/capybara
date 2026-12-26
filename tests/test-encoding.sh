@@ -27,19 +27,24 @@ assert_eq "$(encode_name 'C:\Users\ana\projetos\site.web')" "c--Users-ana-projet
 assert_eq "$(encode_name 'C:\Users\ana\projetos\minha_api')" "c--Users-ana-projetos-minha-api" "encode com underscore"
 assert_eq "$(encode_name 'C:\Users\ana\projetos\Lista-Compras')" "c--Users-ana-projetos-Lista-Compras" "encode com dash preserva"
 assert_eq "$(encode_name 'D:\dev\projeto-novo')" "d--dev-projeto-novo" "encode drive D"
-assert_eq "$(encode_name '/c/Users/ana/projetos/capybara')" "c--Users-ana-projetos-capybara" "encode MSYS path"
+assert_eq "$(NO_WINDOWS=1; encode_name '/c/Users/ana/projetos/capybara')" "c--Users-ana-projetos-capybara" "encode do caminho no Git Bash"
+assert_eq "$(NO_WINDOWS=; encode_name '/c/Users/ana/projetos/capybara')" "-c-Users-ana-projetos-capybara" "no Linux, /c e uma pasta como outra"
+assert_eq "$(NO_WINDOWS=1; encode_name /d)" "d--" "encode da raiz do disco"
 
 assert_eq "$(encode_name 'C:\Users\ana\Meus Projetos\a (novo)')" "c--Users-ana-Meus-Projetos-a--novo-" "encode com espaco e parenteses"
 assert_eq "$(encode_name '/home/ana/projetos/site.web')" "-home-ana-projetos-site-web" "encode caminho do Linux"
-assert_eq "$(encode_name '/c/Users/ana/Café')" "c--Users-ana-Caf-" "encode com acento"
+assert_eq "$(encode_name 'C:\Users\ana\Café')" "c--Users-ana-Caf-" "encode com acento"
+assert_eq "$(LC_ALL=C bash -c '. "$1"; encode_name "/home/ana/Café"' _ "${REPO_ROOT}/lib-paths.sh")" "-home-ana-Caf-" "encode com acento fora do UTF-8"
 
 BASE="$(mktemp -d)"
 trap 'rm -rf "$BASE"' EXIT
 for nome in minha_api site.web Lista-Compras 'Meu Projeto' 'Café' 'a - b' .oculta site site/web-antigo; do
     mkdir -p "$BASE/$nome"
-    assert_eq "$(find_path_by_encoded "$BASE" "$(codifica_nome "$nome")")" "$BASE/$nome" "decode $nome"
+    acha_pelo_codigo "$BASE" "$(codifica_nome "$nome")" || ACHADO=""
+    assert_eq "$ACHADO" "$BASE/$nome" "decode $nome"
 done
-assert_eq "$(find_path_by_encoded "$BASE" nao-existe)" "" "decode de pasta que nao existe"
+acha_pelo_codigo "$BASE" nao-existe && ACHADO=achou || ACHADO=""
+assert_eq "$ACHADO" "" "decode de pasta que nao existe"
 
 echo
 echo "==== test-encoding (bash) ===="

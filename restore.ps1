@@ -51,9 +51,9 @@ function Restore-One($projName) {
     if (-not $srcPath) {
         $srcPath = Join-Path @($cfg.scan_roots)[0] $projName
         Write-Host "AVISO: a pasta de $projName nao esta neste PC. A memoria vai valer quando o projeto estiver em $srcPath" -ForegroundColor Yellow
-        Write-Host "       Vai ficar em outra pasta? Baixe o projeto, rode add-project.cmd <pasta> e restaure de novo." -ForegroundColor Yellow
+        Write-Host "       Vai ficar em outra pasta? Baixe o projeto, rode add-project.cmd <pasta> --nome $projName e restaure de novo." -ForegroundColor Yellow
     }
-    $encoded = Get-EncodedName $srcPath
+    $encoded = Get-CodigoDaPasta $srcPath
     $dstMemory = Join-Path $env:USERPROFILE ".claude\projects\$encoded\memory"
 
     Write-Host "Restaurando $projName -> $dstMemory"
