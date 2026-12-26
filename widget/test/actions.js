@@ -65,7 +65,16 @@ const swapFake = {
   },
 }
 
+let lidosGit = []
+let puxados = []
+const gitFake = {
+  scan: async () => lidosGit,
+  fetchAll: async () => lidosGit,
+  pullAll: async () => puxados,
+}
+
 let handler = null
+let doGit = null
 const electronFake = {
   app: {
     whenReady: () => new Promise(() => {}),
@@ -80,6 +89,7 @@ const electronFake = {
     on() {},
     handle: (canal, fn) => {
       if (canal === 'swap-action') handler = fn
+      if (canal === 'git-action') doGit = fn
     },
   },
   screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }) },
@@ -102,6 +112,7 @@ const carregar = Module._load
 Module._load = function (pedido, pai, principal) {
   if (pedido === 'electron') return electronFake
   if (pedido === './swap') return swapFake
+  if (pedido === './git') return gitFake
   if (pedido === './autostart') return new Proxy({ instalado: () => true, noDesktop: () => true }, { get: (alvo, chave) => (chave in alvo ? alvo[chave] : () => {}) })
   return carregar.apply(this, arguments)
 }
@@ -378,6 +389,29 @@ async function recusa(nome, acao, payload) {
       st.r.state.versao === '0.25.0b1' &&
       Array.isArray(st.r.state.mappings),
   )
+
+  const projeto = (nome, resto) => ({ nome, atras: 0, mudancas: 0, ...resto })
+  const verifica = async (nome, repos, ok, texto) => {
+    lidosGit = repos
+    const r = await doGit({}, 'check', {})
+    check(nome, r.ok === ok && texto.test(r.message), `${r.ok} ${r.message}`)
+  }
+  const mudo = { semResposta: true }
+  await verifica('verificar com todos respondendo e nada novo', [projeto('a'), projeto('b')], true, /^tudo em dia$/)
+  await verifica('verificar com atraso', [projeto('a', { atras: 3 }), projeto('b')], true, /^1 atrasado\(s\)$/)
+  await verifica('sem internet, verificar nao diz que esta tudo em dia', [projeto('a', mudo), projeto('b', mudo)], false, /^nenhum projeto respondeu; confira a internet/)
+  await verifica('parte sem resposta: diz quais', [projeto('a'), projeto('b', mudo)], false, /^nenhum atraso no que respondeu · sem resposta: b$/)
+  await verifica('muitos sem resposta: a lista nao estica a tela', [projeto('z', { atras: 1 }), ...'abcde'.split('').map((n) => projeto(n, mudo))], false, /^1 atrasado\(s\) · sem resposta: a, b, c e mais 2$/)
+  const puxa = async (nome, res, ok, texto) => {
+    puxados = res
+    const r = await doGit({}, 'pull-all', {})
+    check(nome, r.ok === ok && texto.test(r.message), `${r.ok} ${r.message}`)
+  }
+  await puxa('atualizar todos sem surpresa', [{ nome: 'a', ok: true }, { nome: 'b', ok: true }], true, /^2 de 2 atualizados$/)
+  await puxa('atualizar todos diz onde ficou o arquivo da pessoa', [{ nome: 'a', ok: true, guardou: 1 }], true, /arquivos seus guardados em \.git\/capybara-nao-rastreados: a$/)
+  await puxa('e qual submodulo ficou parado', [{ nome: 'a', ok: true, parados: ['lib'] }, { nome: 'b', ok: true, parados: [] }], true, /submódulo com commit seu ficou como estava: a$/)
+  await puxa('mudancas que ficaram so no stash tambem aparecem', [{ nome: 'a', ok: true, stash: true }], true, /suas mudanças conflitaram, veja: a$/)
+  await puxa('falha em um nao vira sucesso', [{ nome: 'a', ok: true }, { nome: 'b', ok: false }], false, /^1 de 2 atualizados · falhou: b$/)
 
   check('o teste usa a pasta temporaria, nao o ~/.capybara de verdade', pastaDados === path.join(dados, 'capybara'))
   fs.rmSync(dados, { recursive: true, force: true })

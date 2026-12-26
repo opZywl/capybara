@@ -799,6 +799,10 @@ ipcMain.handle('capy-action', async (_e, action, payload) => {
 
 // Repositorios: varredura local e barata; fetch e pull so quando pedido.
 let gitCache = null
+function osNomes(repos) {
+  const vistos = repos.slice(0, 3).map((r) => r.nome).join(', ')
+  return repos.length > 3 ? `${vistos} e mais ${repos.length - 3}` : vistos
+}
 ipcMain.handle('git-action', async (_e, action, payload) => {
   const p = payload || {}
   if (action !== 'state') registra(`projetos: ${action}`)
@@ -814,7 +818,12 @@ ipcMain.handle('git-action', async (_e, action, payload) => {
     if (action === 'check') {
       gitCache = await git.fetchAll()
       const atras = gitCache.filter((r) => r.atras > 0).length
-      return { ok: true, repos: gitCache, message: atras ? `${atras} atrasado(s)` : 'tudo em dia' }
+      const mudos = gitCache.filter((r) => r.semResposta)
+      if (mudos.length && mudos.length === gitCache.length) {
+        return { ok: false, repos: gitCache, message: 'nenhum projeto respondeu; confira a internet e o login do Git' }
+      }
+      const resumo = atras ? `${atras} atrasado(s)` : mudos.length ? 'nenhum atraso no que respondeu' : 'tudo em dia'
+      return { ok: !mudos.length, repos: gitCache, message: mudos.length ? `${resumo} · sem resposta: ${osNomes(mudos)}` : resumo }
     }
     if (action === 'pull') {
       if (!p.dir || typeof p.dir !== 'string') return { ok: false, message: 'projeto invalido' }
@@ -827,11 +836,15 @@ ipcMain.handle('git-action', async (_e, action, payload) => {
       gitCache = await git.scan()
       if (!res.length) return { ok: true, repos: gitCache, message: 'nenhum projeto atrasado' }
       const ruins = res.filter((r) => !r.ok)
-      const atencao = res.filter((r) => r.ok && r.atencao)
+      const atencao = res.filter((r) => r.ok && (r.atencao || r.stash))
+      const guardou = res.filter((r) => r.guardou)
+      const parados = res.filter((r) => r.parados && r.parados.length)
       const partes = []
       if (res.length - ruins.length) partes.push(`${res.length - ruins.length} de ${res.length} atualizados`)
-      if (atencao.length) partes.push(`veja: ${atencao.map((r) => r.nome).join(', ')}`)
-      if (ruins.length) partes.push(`falhou: ${ruins.map((r) => r.nome).join(', ')}`)
+      if (atencao.length) partes.push(`suas mudanças conflitaram, veja: ${osNomes(atencao)}`)
+      if (guardou.length) partes.push(`arquivos seus guardados em .git/capybara-nao-rastreados: ${osNomes(guardou)}`)
+      if (parados.length) partes.push(`submódulo com commit seu ficou como estava: ${osNomes(parados)}`)
+      if (ruins.length) partes.push(`falhou: ${osNomes(ruins)}`)
       return { ok: !ruins.length, repos: gitCache, message: partes.join(' · ') || 'nada a fazer' }
     }
     return { ok: false, message: `acao desconhecida: ${action}` }

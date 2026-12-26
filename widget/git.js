@@ -85,8 +85,19 @@ async function pool(itens, limite, tarefa) {
   return saida
 }
 
+// Num worktree ou submodulo o .git e um arquivo que aponta pra pasta de verdade.
+function pastaGit(dir) {
+  const ponto = path.join(dir, '.git')
+  try {
+    return path.resolve(dir, /^gitdir: (.+)/.exec(fs.readFileSync(ponto, 'utf8'))[1].trim())
+  } catch {
+    return ponto
+  }
+}
+
 function emRebase(dir) {
-  return fs.existsSync(path.join(dir, '.git', 'rebase-merge')) || fs.existsSync(path.join(dir, '.git', 'rebase-apply'))
+  const pasta = pastaGit(dir)
+  return fs.existsSync(path.join(pasta, 'rebase-merge')) || fs.existsSync(path.join(pasta, 'rebase-apply'))
 }
 
 async function origemDe(dir, ramo) {
@@ -99,6 +110,30 @@ async function alvoDe(dir, ramo) {
   const up = await git(dir, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
   if (up.ok) return { ref: up.out, upstream: true }
   return origemDe(dir, ramo)
+}
+
+// Quem nao respondeu na ultima busca. A leitura local nao tem como saber disso,
+// e sem esta marca o projeto voltaria a aparecer como "em dia".
+const mudos = new Set()
+
+// Um segundo remoto que saiu do ar nao pode impedir o que importa: se o `--all`
+// falhar, vale a resposta do remoto de onde a branch puxa.
+async function busca(dir) {
+  let r = await git(dir, ['fetch', '--all', '--prune', '--tags', '--quiet'], 120000)
+  if (!r.ok) {
+    const remotos = await git(dir, ['remote'])
+    if (remotos.out.includes('\n')) r = await git(dir, ['fetch', '--prune', '--tags', '--quiet'], 120000)
+  }
+  if (r.ok) mudos.delete(path.resolve(dir))
+  else mudos.add(path.resolve(dir))
+  return r
+}
+
+// O git explica o motivo na primeira linha "fatal:" e termina com um conselho
+// generico; mostrar a ultima linha deixava a pessoa sem saber o que houve.
+function motivoDe(erro) {
+  const linhas = String(erro || '').split('\n').filter((l) => l.trim())
+  return (linhas.find((l) => /^(fatal|error): /.test(l)) || linhas.pop() || 'sem detalhe').replace(/^(fatal|error): /, '')
 }
 
 async function statusOf({ dir, nome }) {
@@ -127,6 +162,7 @@ async function statusOf({ dir, nome }) {
     upstream: null,
     erro: null,
     fetchMs: null,
+    semResposta: mudos.has(dir),
   }
   try {
     info.fetchMs = Date.now() - fs.statSync(path.join(dir, '.git', 'FETCH_HEAD')).mtimeMs
@@ -168,45 +204,105 @@ async function scan() {
 }
 
 async function fetchAll() {
-  const repos = listRepos()
-  await pool(repos, 5, (r) => git(r.dir, ['fetch', '--all', '--prune', '--tags', '--quiet'], 120000))
-  return pool(repos, PARALELO, statusOf)
+  await pool(listRepos(), 5, (r) => busca(r.dir))
+  return scan()
 }
 
-// `--autostash` guarda o que o git rastreia, mas nao os arquivos novos que
-// ainda nao entraram no controle de versao. Se o update traz um arquivo que ja
-// existe solto na pasta, o git recusa a atualizacao inteira. Entao esses
-// arquivos sao guardados dentro do .git antes de puxar, e a pessoa e avisada
-// de onde eles foram parar — nada e apagado.
-async function guardaNaoRastreados(dir, alvoRef) {
-  const st = await git(dir, ['status', '--porcelain', '--untracked-files=all'])
-  if (!st.ok) return []
-  const soltos = st.out
-    .split('\n')
-    .filter((l) => l.startsWith('??'))
-    .map((l) => l.slice(3).trim().replace(/^"|"$/g, ''))
-  if (!soltos.length) return []
+// `--autostash` guarda o que o git rastreia, mas nao o que so existe aqui. Se o
+// update traz um arquivo com o mesmo nome, o git recusa a atualizacao inteira
+// quando o daqui esta solto, e passa por cima sem avisar quando o daqui esta no
+// .gitignore (um .env, por exemplo). Entao os dois casos vao pra dentro do .git
+// antes de puxar, voltam se o lugar deles ficar livre, e a pessoa e avisada de
+// onde ficou o que nao voltou. Nada e apagado.
+const SEM_CAIXA = process.platform === 'win32' || process.platform === 'darwin'
+const LOTE = 100
 
-  const chegando = await git(dir, ['diff', '--name-only', 'HEAD', alvoRef])
-  if (!chegando.ok || !chegando.out) return []
-  const novos = new Set(chegando.out.split('\n').filter(Boolean))
-
-  const colidem = soltos.filter((s) => (s.endsWith('/') ? [...novos].some((n) => n.startsWith(s)) : novos.has(s)))
-  if (!colidem.length) return []
-
-  const carimbo = new Date().toISOString().replace(/[:.]/g, '-')
-  const abrigo = path.join(dir, '.git', 'capybara-nao-rastreados', carimbo)
-  const movidos = []
-  for (const rel of colidem) {
-    const de = path.join(dir, rel)
-    const para = path.join(abrigo, rel)
+// O pedaco do caminho que ja tem dono aqui: o proprio arquivo, um arquivo no
+// lugar de uma pasta que vai chegar, ou uma pasta no lugar do arquivo.
+function jaOcupado(dir, rel) {
+  let caminho = ''
+  for (const parte of rel.split('/')) {
+    caminho = caminho ? `${caminho}/${parte}` : parte
     try {
-      fs.mkdirSync(path.dirname(para), { recursive: true })
-      fs.renameSync(de, para)
-      movidos.push(rel)
-    } catch {}
+      if (!fs.lstatSync(path.join(dir, caminho)).isDirectory()) return caminho
+    } catch {
+      return null
+    }
   }
-  return movidos.length ? [{ abrigo, movidos }] : []
+  return caminho
+}
+
+function muda(de, para) {
+  fs.mkdirSync(path.dirname(para), { recursive: true })
+  fs.renameSync(de, para)
+}
+
+async function guardaNaoRastreados(dir, alvoRef) {
+  const guardados = { abrigo: path.join(pastaGit(dir), 'capybara-nao-rastreados', new Date().toISOString().replace(/[:.]/g, '-')), movidos: [] }
+  const chegando = await git(dir, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD', alvoRef])
+  if (!chegando.ok) return { ...guardados, erro: 'não deu pra comparar com o que vem chegando' }
+  const ocupados = [...new Set(chegando.out.split('\0').map((rel) => rel && jaOcupado(dir, rel)).filter(Boolean))]
+
+  const colidem = []
+  for (let i = 0; i < ocupados.length; i += LOTE) {
+    const alvos = ocupados.slice(i, i + LOTE).map((rel) => `:(${SEM_CAIXA ? 'icase,' : ''}literal)${rel}`)
+    const soltos = await git(dir, ['ls-files', '-z', '--others', '--', ...alvos])
+    if (!soltos.ok) return { ...guardados, erro: 'não deu pra conferir os arquivos que não estão no Git' }
+    colidem.push(...soltos.out.split('\0').filter(Boolean))
+  }
+
+  for (const rel of colidem) {
+    try {
+      muda(path.join(dir, rel), path.join(guardados.abrigo, rel))
+      guardados.movidos.push(rel)
+    } catch {
+      devolve(dir, guardados)
+      return { ...guardados, erro: `não deu pra guardar ${rel} (está aberto em outro programa?)` }
+    }
+  }
+  return guardados
+}
+
+function devolve(dir, guardados) {
+  guardados.movidos = guardados.movidos.filter((rel) => {
+    if (fs.existsSync(path.join(dir, rel))) return true
+    try {
+      muda(path.join(guardados.abrigo, rel), path.join(dir, rel))
+      return false
+    } catch {
+      return true
+    }
+  })
+  if (!guardados.movidos.length) fs.rmSync(guardados.abrigo, { recursive: true, force: true })
+}
+
+// `git submodule update` volta o submodulo pro commit que o projeto pede. Um
+// commit que so existe ali sairia do lugar, muitas vezes sem branch nenhuma
+// apontando pra ele. Esses submodulos ficam como a pessoa deixou.
+async function submodulosComCommitSeu(dir, antes) {
+  const st = await git(dir, ['submodule', 'status', '--recursive'], 60000)
+  const caminhos = (st.ok ? st.out.split('\n') : [])
+    .map((l) => /^[ +U]?([0-9a-f]{40,64}) (.+?)(?: \([^()]*\))?$/.exec(l.trimEnd()))
+    .filter(Boolean)
+  const seus = await pool(caminhos, PARALELO, async ([, sha, rel]) => {
+    const sozinhos = await git(path.join(dir, rel), ['rev-list', '--count', 'HEAD', '--not', '--remotes', '--tags'])
+    if (sozinhos.ok && sozinhos.out === '0') return null
+    const pedido = await git(dir, ['rev-parse', '--verify', '--quiet', `${antes}:${rel}`])
+    return pedido.ok && pedido.out === sha ? null : rel
+  })
+  return seus.filter(Boolean)
+}
+
+async function atualizaSubmodulos(dir, antes) {
+  const seus = await submodulosComCommitSeu(dir, antes)
+  const lidos = await git(dir, ['config', '-z', '-f', '.gitmodules', '--get-regexp', '\\.path$'])
+  const todos = lidos.ok ? lidos.out.split('\0').filter(Boolean).map((l) => l.slice(l.indexOf('\n') + 1)) : []
+  const parados = todos.filter((p) => seus.some((s) => s === p || s.startsWith(`${p}/`)))
+  const livres = todos.filter((p) => !parados.includes(p))
+  const sub = livres.length
+    ? await git(dir, ['submodule', 'update', '--init', '--recursive', '--', ...livres], 180000)
+    : { ok: true }
+  return { ok: sub.ok, atualizou: livres.length > 0, parados }
 }
 
 // O mesmo roteiro do /capybara-pull, um repo por vez.
@@ -220,26 +316,30 @@ async function pull(dir) {
   if (!ramo || ramo === 'HEAD') return { ok: false, nome, texto: 'HEAD solta — sem branch pra atualizar' }
 
   const antes = await git(dir, ['rev-parse', 'HEAD'])
-  const fetch = await git(dir, ['fetch', '--all', '--prune', '--tags'], 120000)
-  if (!fetch.ok) return { ok: false, nome, texto: `fetch falhou: ${(fetch.err || '').split('\n').pop()}` }
+  const fetch = await busca(dir)
+  if (!fetch.ok) return { ok: false, nome, texto: `não deu pra consultar o servidor: ${motivoDe(fetch.err)}` }
 
   const alvo = await alvoDe(dir, ramo)
   if (!alvo) return { ok: true, nome, texto: 'sem upstream — nada pra puxar', semRemoto: true }
 
-  const abrigos = await guardaNaoRastreados(dir, alvo.ref)
-  const guardados = abrigos.length ? abrigos[0] : null
+  const parente = await git(dir, ['merge-base', 'HEAD', alvo.ref])
+  if (!parente.ok) {
+    return { ok: false, nome, texto: 'o projeto recomeçou do zero no servidor e não tem mais nada em comum com o daqui; nada foi mexido' }
+  }
+  const guardados = await guardaNaoRastreados(dir, alvo.ref)
+  if (guardados.erro) return { ok: false, nome, texto: `${guardados.erro}; nada foi atualizado` }
 
-  const args = alvo.upstream
-    ? ['pull', '--rebase', '--autostash']
-    : ['pull', '--rebase', '--autostash', 'origin', ramo]
+  const args = ['-c', 'submodule.recurse=false', 'pull', '--rebase', '--autostash', ...(alvo.upstream ? [] : ['origin', ramo])]
   const puxada = await git(dir, args, 180000)
-  const nota = guardados
-    ? ` · ${guardados.movidos.length} arquivo(s) solto(s) guardados em ${path.relative(dir, guardados.abrigo)}`
+  if (!emRebase(dir)) devolve(dir, guardados)
+  const guardou = guardados.movidos.length
+  const nota = guardou
+    ? ` · ${guardou} arquivo(s) seu(s) com o mesmo nome do que chegou, guardados em ${path.relative(dir, guardados.abrigo)}`
     : ''
 
   if (!puxada.ok) {
     if (emRebase(dir)) {
-      return { ok: false, nome, conflito: true, texto: `conflito no rebase — resolva e rode git rebase --continue${nota}` }
+      return { ok: false, nome, guardou, conflito: true, texto: `conflito no rebase — resolva e rode git rebase --continue${nota}` }
     }
     // O rebase passou e so a volta das suas mudancas conflitou: os commits
     // entraram e o git deixou tudo guardado no stash.
@@ -250,12 +350,14 @@ async function pull(dir) {
         ok: true,
         stash: true,
         nome,
+        guardou,
         texto: `atualizado, mas suas mudancas locais conflitaram — estao salvas em git stash list${nota}`,
       }
     }
     return {
       ok: false,
       nome,
+      guardou,
       texto: `${(puxada.err || puxada.out || 'pull falhou').split('\n').slice(-2).join(' ')}${nota}`,
     }
   }
@@ -272,14 +374,18 @@ async function pull(dir) {
       ok: true,
       atencao: true,
       nome,
+      guardou,
       texto: `atualizado, mas ${emConflito} arquivo(s) ficaram com conflito das suas mudancas — veja git status; elas tambem seguem em git stash list${nota}`,
     }
   }
 
   const passos = []
+  let parados = []
   if (fs.existsSync(path.join(dir, '.gitmodules'))) {
-    const sub = await git(dir, ['submodule', 'update', '--init', '--recursive'], 180000)
-    passos.push(sub.ok ? 'submodules' : 'submodules falharam')
+    const sub = await atualizaSubmodulos(dir, antes.out)
+    parados = sub.parados
+    if (sub.atualizou) passos.push(sub.ok ? 'submodules' : 'submodules falharam')
+    if (parados.length) passos.push(`com commit seu, ficou como estava: ${parados.join(', ')}`)
   }
   const lfs = await git(dir, ['lfs', 'ls-files'], 30000)
   if (lfs.ok && lfs.out) {
@@ -289,11 +395,12 @@ async function pull(dir) {
 
   const depois = await git(dir, ['rev-parse', 'HEAD'])
   let resumo = 'ja estava atualizado'
-  if (antes.ok && depois.ok && antes.out !== depois.out) {
+  const mudou = antes.ok && depois.ok && antes.out !== depois.out
+  if (mudou) {
     const novos = await git(dir, ['rev-list', '--count', `${antes.out}..${depois.out}`])
     resumo = `${novos.ok ? novos.out : '?'} commit(s) novos`
   }
-  return { ok: true, nome, texto: `${passos.length ? `${resumo} · ${passos.join(' · ')}` : resumo}${nota}` }
+  return { ok: true, nome, guardou, parados, mudou, texto: `${passos.length ? `${resumo} · ${passos.join(' · ')}` : resumo}${nota}` }
 }
 
 async function pullAll(dirs) {

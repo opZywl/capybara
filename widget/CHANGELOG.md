@@ -6,6 +6,26 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: atualizar projeto não passa por cima de arquivo seu
+
+- Um arquivo do `.gitignore`, como o `.env`, era trocado pelo que chegava com o
+  mesmo nome, sem aviso. Agora o seu vai para `.git/capybara-nao-rastreados/` e a
+  tela diz onde ficou, também em **Atualizar atrasados**.
+- Submódulo com commit que só existia no computador voltava para trás. Agora ele
+  fica como está, e a tela diz qual.
+- Projeto que recomeçou do zero no servidor não é mais mexido.
+- Um segundo remoto fora do ar não impede mais de atualizar.
+
+### Corrigido: Verificar dizia "tudo em dia" sem internet
+
+- Agora ele diz quais projetos não responderam, e eles ficam no grupo **sem
+  resposta** em vez de **em dia**.
+
+### Segurança: nome de branch, de pasta e apelido entram na tela como texto
+
+- Um projeto com HTML no nome da branch podia rodar código dentro do widget. A
+  janela também passou a recusar qualquer script que não seja dela.
+
 ### Corrigido: a mensagem de aquecer contas
 
 - As contas fora de uso apareciam como "já quente", mesmo paradas, e a simulação

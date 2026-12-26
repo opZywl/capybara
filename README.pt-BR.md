@@ -281,7 +281,7 @@ A troca automática só lê os ajustes quando liga. Depois de um `cswap config s
 
 O ícone do GitHub mostra todos os seus projetos com Git em um lugar só.
 
-1. **Verificar** consulta os servidores e mostra quem está atrasado.
+1. **Verificar** consulta os servidores e mostra quem está atrasado. Projeto cujo servidor não respondeu aparece em **sem resposta**.
 2. **Atualizar atrasados** traz o que falta em todos eles.
 
 **Um clique na linha** atualiza só aquele projeto.
@@ -292,7 +292,7 @@ Na lista, `↓` são commits para baixar, `↑` são os seus ainda não enviados
 </tr>
 </table>
 
-Atualizar não envia nada e não apaga o seu trabalho. Seus commits vão por cima dos que chegaram, e o que você mudou sem commitar é guardado e devolvido. Submódulos e Git LFS vêm junto. Se um arquivo que ainda não está no Git tiver o mesmo nome de um que está chegando, ele vai para `.git/capybara-nao-rastreados/`.
+Atualizar não envia nada e não apaga o seu trabalho. Seus commits vão por cima dos que chegaram, e o que você mudou sem commitar é guardado e devolvido. Submódulos e Git LFS vêm junto. Se um arquivo que não está no Git, como um `.env`, tiver o mesmo nome de um que está chegando, ele vai para `.git/capybara-nao-rastreados/` e a tela avisa. Submódulo com commit que só existe aí fica como está.
 
 Se os seus commits entrarem em conflito com os que chegaram, o painel avisa e o projeto fica parado no meio. Na pasta dele, `git rebase --abort` volta ao que era. Se preferir resolver, arrume os arquivos, marque com `git add` e rode `git rebase --continue`. Se o conflito for com algo que você não tinha commitado, a atualização entra mesmo assim: arrume as marcas dentro do arquivo. A sua versão continua guardada e aparece em `git stash list`.
 

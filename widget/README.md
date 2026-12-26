@@ -92,11 +92,13 @@ com o botão **Adicionar conta** e esconde o que ainda não serve. Se o
 gerenciador não estiver instalado, é isso que ele diz.
 
 **Repositórios**: varre as pastas do `sources.json` (ou a pasta que contém o
-repositório), agrupa em atrasados / com mudanças / em dia / sem remoto e
-atualiza. O update segue o mesmo roteiro do `/capybara-pull`: `fetch --all
---prune --tags`, `pull --rebase --autostash`, submodules e Git LFS. Arquivos
-soltos que colidiriam com o que está chegando são guardados em
-`.git/capybara-nao-rastreados/` antes, e você é avisado. Nada é apagado.
+repositório), agrupa em atrasados / com mudanças / em dia / sem resposta / sem
+remoto e atualiza. O update segue o mesmo roteiro do `/capybara-pull`: `fetch
+--all --prune --tags`, `pull --rebase --autostash`, submodules e Git LFS.
+Arquivos que não estão no Git (soltos ou no `.gitignore`) e têm o mesmo nome de
+um que está chegando são guardados em `.git/capybara-nao-rastreados/` antes, e
+você é avisado. Submódulo com commit que só existe no seu computador fica como
+está. Nada é apagado.
 
 **Capybara**: sincronizar memória, drift por projeto, saúde da memória, diff e
 restauração, skills, busca full-text, pastas do sync, diagnóstico, snapshot,

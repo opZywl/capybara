@@ -118,6 +118,159 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
     check('projeto em dia responde que ja estava atualizado', r.ok && /ja estava/.test(r.texto), r.texto)
   }
 
+  const abrigados = (clone) => {
+    const abrigo = path.join(clone, '.git', 'capybara-nao-rastreados')
+    if (!fs.existsSync(abrigo)) return {}
+    const achados = {}
+    for (const rel of fs.readdirSync(abrigo, { recursive: true }).map(String)) {
+      const p = path.join(abrigo, rel)
+      if (fs.statSync(p).isFile()) achados[rel.split(path.sep).slice(1).join('/')] = fs.readFileSync(p, 'utf8')
+    }
+    return achados
+  }
+
+  // 7) arquivo ignorado pelo git: o pull passaria por cima sem avisar
+  {
+    const { origem, clone } = cria('ignorado')
+    publica(origem, { '.gitignore': '.env\nsegredos/\n' }, 'ignora')
+    await git.pull(clone)
+    fs.writeFileSync(path.join(clone, '.env'), 'SENHA=minha\n')
+    fs.mkdirSync(path.join(clone, 'segredos'))
+    fs.writeFileSync(path.join(clone, 'segredos', 'chave.txt'), 'minha chave\n')
+    fs.writeFileSync(path.join(origem, '.env'), 'SENHA=exemplo\n')
+    fs.writeFileSync(path.join(origem, 'segredos'), 'virou arquivo\n')
+    g(origem, 'add', '-f', '.env', 'segredos')
+    g(origem, 'commit', '-q', '-m', 'exemplo')
+    g(origem, 'push', '--quiet', 'origin', 'main')
+    const r = await git.pull(clone)
+    const guardados = abrigados(clone)
+    check('arquivo ignorado com o mesmo nome e guardado', r.ok && guardados['.env'] === 'SENHA=minha\n', r.texto)
+    check('pasta ignorada no lugar de um arquivo que chega e guardada', guardados['segredos/chave.txt'] === 'minha chave\n')
+    check('o resultado conta quantos ficaram guardados', r.guardou === 2, String(r.guardou))
+    check('o do servidor ficou no lugar', fs.readFileSync(path.join(clone, '.env'), 'utf8').includes('exemplo'))
+  }
+
+  // 8) a pessoa tirou o arquivo do controle de versao: o pull traria o do
+  // servidor e o rebase apagaria os dois
+  {
+    const { origem, clone } = cria('destrackeado')
+    publica(origem, { '.env': 'SENHA=exemplo\n' }, 'exemplo')
+    await git.pull(clone)
+    g(clone, 'rm', '-q', '--cached', '.env')
+    fs.writeFileSync(path.join(clone, '.gitignore'), '.env\n')
+    g(clone, 'add', '.gitignore')
+    g(clone, 'commit', '-q', '-m', 'tira o .env do git')
+    fs.writeFileSync(path.join(clone, '.env'), 'SENHA=minha\n')
+    publica(origem, { 'novo.txt': 'oi\n' }, 'outra coisa')
+    const r = await git.pull(clone)
+    check('arquivo que saiu do git continua no lugar com o conteudo da pessoa', r.ok && fs.existsSync(path.join(clone, '.env')) && fs.readFileSync(path.join(clone, '.env'), 'utf8') === 'SENHA=minha\n', r.texto)
+    check('nada fica guardado a toa', !r.guardou && !fs.existsSync(path.join(clone, '.git', 'capybara-nao-rastreados', 'x')) && !Object.keys(abrigados(clone)).length)
+  }
+
+  // 9) nome com acento, espaco e caixa diferente
+  {
+    const { origem, clone } = cria('acento')
+    fs.writeFileSync(path.join(clone, 'relatório final.txt'), 'meu\n')
+    publica(origem, { 'relatório final.txt': 'deles\n' }, 'relatorio')
+    const r = await git.pull(clone)
+    check('nome com acento e espaco nao trava', r.ok && abrigados(clone)['relatório final.txt'] === 'meu\n', r.texto)
+  }
+
+  // 10) arquivo que nao da pra tirar do lugar: nada e atualizado
+  {
+    const { origem, clone } = cria('preso')
+    fs.writeFileSync(path.join(clone, 'a.txt'), 'meu a\n')
+    fs.writeFileSync(path.join(clone, 'b.txt'), 'meu b\n')
+    publica(origem, { 'a.txt': 'deles\n', 'b.txt': 'deles\n' }, 'os dois')
+    const antes = g(clone, 'rev-parse', 'HEAD')
+    const muda = fs.renameSync
+    fs.renameSync = (de, para) => {
+      if (path.basename(de) === 'b.txt' && !de.includes('capybara-nao-rastreados')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+      return muda(de, para)
+    }
+    const r = await git.pull(clone)
+    fs.renameSync = muda
+    check('arquivo preso para tudo antes de puxar', !r.ok && /b\.txt/.test(r.texto) && g(clone, 'rev-parse', 'HEAD') === antes, r.texto)
+    check('o que ja tinha saido volta pro lugar', fs.readFileSync(path.join(clone, 'a.txt'), 'utf8') === 'meu a\n' && fs.readFileSync(path.join(clone, 'b.txt'), 'utf8') === 'meu b\n')
+  }
+
+  // 11) submodulo com commit da pessoa fica; o irmao segue
+  {
+    const permite = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'protocol.file.allow', GIT_CONFIG_VALUE_0: 'always' }
+    Object.assign(process.env, permite)
+    const minha = cria('lib minha')
+    const irma = cria('lib-irma')
+    const { remoto, origem } = cria('com-submodulo')
+    g(origem, 'submodule', '--quiet', 'add', minha.remoto, 'libs/minha lib')
+    g(origem, 'submodule', '--quiet', 'add', irma.remoto, 'libs/irma')
+    g(origem, 'commit', '-q', '-m', 'submodulos')
+    g(origem, 'push', '--quiet', 'origin', 'main')
+    const app = path.join(tmp, 'app')
+    execFileSync('git', ['clone', '--quiet', '--recurse-submodules', remoto, app], { stdio: 'ignore' })
+    const sub = path.join(app, 'libs', 'minha lib')
+    g(sub, 'config', 'user.email', 'teste@exemplo.com')
+    g(sub, 'config', 'user.name', 'Teste')
+    fs.writeFileSync(path.join(sub, 'leia.txt'), 'meu conserto\n')
+    g(sub, 'commit', '-q', '-am', 'conserto')
+    const meu = g(sub, 'rev-parse', 'HEAD')
+
+    const parado = await git.pull(app)
+    check('sem novidade, o commit no submodulo fica', g(sub, 'rev-parse', 'HEAD') === meu && fs.readFileSync(path.join(sub, 'leia.txt'), 'utf8') === 'meu conserto\n', parado.texto)
+    check('a tela diz qual submodulo ficou como estava', /ficou como estava: libs\/minha lib/.test(parado.texto) && parado.parados.join() === 'libs/minha lib', parado.texto)
+
+    for (const x of [minha, irma]) publica(x.origem, { 'novidade.txt': 'oi\n' }, 'novidade')
+    g(path.join(origem, 'libs', 'irma'), 'pull', '--quiet', 'origin', 'main')
+    g(path.join(origem, 'libs', 'minha lib'), 'pull', '--quiet', 'origin', 'main')
+    g(origem, 'commit', '-q', '-am', 'avanca os dois')
+    g(origem, 'push', '--quiet', 'origin', 'main')
+    const r = await git.pull(app)
+    check('com novidade, o commit no submodulo continua la', r.ok && g(sub, 'rev-parse', 'HEAD') === meu, r.texto)
+    check('o outro submodulo avanca', fs.existsSync(path.join(app, 'libs', 'irma', 'novidade.txt')))
+
+    g(sub, 'checkout', '--quiet', 'origin/main')
+    const livre = await git.pull(app)
+    check('sem commit so dela, o submodulo volta a acompanhar o projeto', livre.ok && !livre.parados.length && fs.existsSync(path.join(sub, 'novidade.txt')), livre.texto)
+    for (const chave of Object.keys(permite)) delete process.env[chave]
+  }
+
+  // 12) o projeto recomecou do zero no servidor
+  {
+    const { origem, clone } = cria('recomecado')
+    g(origem, 'checkout', '--quiet', '--orphan', 'nova')
+    g(origem, 'commit', '-q', '-m', 'do zero')
+    g(origem, 'push', '--quiet', '--force', 'origin', 'nova:main')
+    fs.writeFileSync(path.join(clone, 'meu.txt'), 'meu\n')
+    const antes = g(clone, 'rev-parse', 'HEAD')
+    const r = await git.pull(clone)
+    check('historico trocado no servidor nao mexe em nada', !r.ok && /do zero/.test(r.texto) && g(clone, 'rev-parse', 'HEAD') === antes && !fs.existsSync(path.join(clone, '.git', 'rebase-merge')), r.texto)
+  }
+
+  // 13) um segundo remoto que saiu do ar nao segura a atualizacao
+  {
+    const { origem, clone } = cria('dois-remotos')
+    g(clone, 'remote', 'add', 'morto', path.join(tmp, 'nao-existe.git'))
+    publica(origem, { 'novo.txt': 'oi\n' }, 'novo')
+    const r = await git.pull(clone)
+    check('segundo remoto fora do ar nao impede de atualizar', r.ok && fs.existsSync(path.join(clone, 'novo.txt')), r.texto)
+    g(clone, 'remote', 'set-url', 'origin', path.join(tmp, 'tambem-nao.git'))
+    const caiu = await git.pull(clone)
+    check('sem resposta do servidor principal, diz que nao consultou', !caiu.ok && /consultar o servidor: .*tambem-nao\.git/.test(caiu.texto), caiu.texto)
+  }
+
+  // 14) conflito num worktree: la o .git e um arquivo, e o rebase mora fora dele
+  {
+    const { origem, clone } = cria('arvore')
+    const wt = path.join(tmp, 'arvore-wt')
+    g(clone, 'worktree', 'add', '-q', '-b', 'wt', wt, 'origin/main')
+    fs.writeFileSync(path.join(wt, 'leia.txt'), 'meu\n')
+    g(wt, 'commit', '-q', '-am', 'meu')
+    publica(origem, { 'leia.txt': 'deles\n' }, 'deles')
+    const r = await git.pull(wt)
+    check('conflito num worktree e reconhecido como conflito', !r.ok && r.conflito === true, r.texto)
+    const de_novo = await git.pull(wt)
+    check('e nao tenta de novo por cima do rebase parado', !de_novo.ok && /rebase em andamento/.test(de_novo.texto), de_novo.texto)
+  }
+
   try {
     fs.rmSync(tmp, { recursive: true, force: true })
   } catch {}

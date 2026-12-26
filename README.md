@@ -283,7 +283,7 @@ Automatic switching only reads the settings when it starts. After a `cswap confi
 
 The GitHub icon shows all your Git projects in one place.
 
-1. **Verificar** (check) asks the servers and shows which ones are behind.
+1. **Verificar** (check) asks the servers and shows which ones are behind. A project whose server did not answer shows up under **sem resposta** (no answer).
 2. **Atualizar atrasados** (update the ones behind) brings in whatever is missing, in all of them.
 
 **One click on a row** updates only that project.
@@ -294,7 +294,7 @@ In the list, `↓` are commits to download, `↑` are your own commits not sent 
 </tr>
 </table>
 
-Updating sends nothing and does not delete your work. Your commits go on top of the ones that arrived, and uncommitted changes are set aside and then put back. Submodules and Git LFS come along. If an untracked file has the same name as one that is arriving, it is moved to `.git/capybara-nao-rastreados/`.
+Updating sends nothing and does not delete your work. Your commits go on top of the ones that arrived, and uncommitted changes are set aside and then put back. Submodules and Git LFS come along. If a file that is not in Git, such as a `.env`, has the same name as one that is arriving, it is moved to `.git/capybara-nao-rastreados/` and the panel tells you. A submodule with a commit that exists only on your machine stays as it is.
 
 If your commits conflict with the ones that arrived, the panel tells you and the project stops halfway. In its folder, `git rebase --abort` takes it back to how it was. If you would rather solve it, fix the files, mark them with `git add` and run `git rebase --continue`. If the conflict is with something you had not committed, the update goes in anyway: fix the marks inside the file. Your version stays saved and shows up in `git stash list`.
 

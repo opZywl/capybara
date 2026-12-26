@@ -232,7 +232,7 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
     check(`${r.nome}: fetchMs sai do FETCH_HEAD`, r.fetchMs === fetchMs, `${r.fetchMs}`)
     check(
       `${r.nome}: mesmos campos, na mesma ordem`,
-      Object.keys(r).join() === 'nome,dir,ramo,mudancas,atras,frente,upstream,erro,fetchMs',
+      Object.keys(r).join() === 'nome,dir,ramo,mudancas,atras,frente,upstream,erro,fetchMs,semResposta',
       Object.keys(r).join(),
     )
     const max = maxProcessos[r.nome] || 1
@@ -263,6 +263,18 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
     }
     console.log(`processos git por varredura: ${chamadasNovo} agora, ${chamadas.length} na versao antiga`)
   }
+
+  const poucos = path.join(tmp, 'poucos')
+  fs.mkdirSync(poucos)
+  for (const n of ['em-dia', 'atras', 'local']) fs.renameSync(path.join(projetos, n), path.join(poucos, n))
+  fs.writeFileSync(path.join(raiz, 'sources.json'), JSON.stringify({ scan_roots: [poucos] }))
+  const servidor = path.join(apoio, 'em-dia.git')
+  const semResposta = (repos) => repos.filter((r) => r.semResposta).map((r) => r.nome).join()
+  fs.renameSync(servidor, `${servidor}-fora`)
+  check('verificar aponta so o projeto que nao respondeu', semResposta(await git.fetchAll()) === 'em-dia')
+  check('a leitura seguinte, sem rede, continua sabendo disso', semResposta(await git.scan()) === 'em-dia')
+  fs.renameSync(`${servidor}-fora`, servidor)
+  check('quando ele responde, a marca some', semResposta(await git.fetchAll()) === '')
 
   try {
     fs.rmSync(tmp, { recursive: true, force: true })

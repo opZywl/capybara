@@ -1060,7 +1060,8 @@ el('capy-busca-memoria').addEventListener('click', () => {
 const GIT_GRUPOS = [
   { id: 'atras', rotulo: 'atrasados', filtro: (r) => r.atras > 0, alerta: true },
   { id: 'mudancas', rotulo: 'com mudanças', filtro: (r) => r.mudancas > 0 },
-  { id: 'dia', rotulo: 'em dia', filtro: (r) => !r.atras && !r.mudancas && !r.erro },
+  { id: 'dia', rotulo: 'em dia', filtro: (r) => !r.atras && !r.mudancas && !r.erro && !r.semResposta },
+  { id: 'mudos', rotulo: 'sem resposta', filtro: (r) => !!r.semResposta },
   { id: 'atencao', rotulo: 'sem remoto', filtro: (r) => !!r.erro },
 ]
 let gitRepos = []
@@ -1074,7 +1075,8 @@ function gitLog(msg, bad) {
 }
 async function gitCall(action, payload) {
   if (gitBusy) {
-    gitLog('espere a tarefa anterior terminar', true)
+    if (action === 'state') gitLog('lendo os projetos…')
+    else gitLog('espere a tarefa anterior terminar', true)
     return null
   }
   gitBusy = true
@@ -1093,7 +1095,7 @@ async function gitCall(action, payload) {
     gitRepos = r.repos
     renderGit()
   }
-  if (r && r.message) gitLog(r.message, !r.ok)
+  gitLog(r && r.message, r && !r.ok)
   fitSize()
   return r
 }
