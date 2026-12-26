@@ -675,6 +675,10 @@ body.settings-open #settings {
   text-align: left;
   margin: -3px 0 9px;
 }
+button + .set-hint-left,
+.set-actions + .set-hint-left {
+  margin-top: 7px;
+}
 .set-field {
   display: block;
   font-size: 9.5px;
