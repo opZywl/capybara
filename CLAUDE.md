@@ -26,16 +26,16 @@ Widget de uso do Claude Code, biblioteca de skills, comandos de barra e os scrip
 | `memoria.cmd` | Mostra, liga ou desliga o envio de memórias deste PC |
 | `sync.cmd` | Espelha as memórias no `capybara-memory`, commita e envia. Flags: `--dry-run`, `--no-pull`, `--no-chats`, `--check-only`, `--background` |
 | `setup.cmd` | Instala skills, comandos globais e o pre-commit; com as memórias ligadas, restaura tudo |
-| `update.cmd` | Puxa os dois repos, reaplica o setup e sincroniza |
+| `update.cmd` | Baixa a versão nova, envia o que mudou neste PC, traz o que veio do outro e reinstala as skills. `--so-baixar` só baixa |
 | `skills.cmd` | Instala, lista e verifica as skills. Cria snapshot antes de mexer; `rollback` desfaz |
 | `doctor.cmd` | Diagnóstico ponta a ponta. `--strict` falha também em avisos |
-| `status.cmd` | Painel: envio, drift por projeto, git, hook, logs |
+| `status.cmd` | Painel: o que falta enviar, o que chegou de outro PC, git, hook, logs |
 | `permissions.cmd` | `status`, `backup`, `grant-all`, `revoke`. `grant-all` desativa os prompts de aprovação |
 | `restore.cmd`, `memory-diff.cmd`, `search-memory.cmd`, `health.cmd`, `discover.cmd`, `chats.cmd`, `snapshot.cmd` | Leitura e manutenção das memórias |
-| `add-project.cmd <path>` | Registra projeto ou pasta extra no `sources.json` |
+| `add-project.cmd <path>` | Registra projeto ou pasta extra no `sources.json`. `--nome` liga o projeto a uma cópia que já existe |
 | `renew.cmd` | **Aquece a conta ativa**: uma chamada mínima só pra iniciar a janela de 5h. Fala com o `claude` direto. `--diagnostico` lista contas com o cofre desatualizado e como recuperar |
 
-> **Nunca use `cswap run` para automação.** Ele roda o Claude num `CLAUDE_CONFIG_DIR` isolado; o Claude rotaciona a família de tokens lá dentro e **nada sincroniza de volta pro cofre** (documentado no próprio `claude-swap/src/claude_swap/session.py`). O `cswap switch` grava no login vivo a credencial do cofre, que virou geração consumida, e o servidor responde 401 pra sempre. A conta continua **parecendo viva** na lista (o uso é lido do perfil de sessão) e morre no instante em que você troca pra ela. Recuperação: `CLAUDE_CONFIG_DIR=<perfil da sessão> cswap add --slot N` (isso marca a conta como ativa). Diagnóstico: `renew.cmd --diagnostico`.
+> **Nunca use `cswap run` para automação.** Ele roda o Claude num `CLAUDE_CONFIG_DIR` isolado; o Claude rotaciona a família de tokens lá dentro e **nada sincroniza de volta pro cofre** (documentado no próprio `claude-swap/src/claude_swap/session.py`). O `cswap switch` grava no login vivo a credencial do cofre, que virou geração consumida, e o servidor responde 401 pra sempre. A conta continua **parecendo viva** na lista (o uso é lido do perfil de sessão) e morre no instante em que você troca pra ela. Recuperação: entrar nela com `/login` no Claude Code e rodar `cswap add --slot N`. Diagnóstico: `renew.cmd --diagnostico`.
 
 Quase todos têm versão `.sh`. Detalhes em [SETUP.md](SETUP.md).
 

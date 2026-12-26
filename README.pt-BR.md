@@ -376,8 +376,6 @@ Assim os comandos ganham um prefixo: `/cap-start` vira `/capybara:cap-start`.
 .\bootstrap.cmd
 ```
 
-No fim, ele sugere rodar `permissions.cmd grant-all`. Não rode: isso desliga todos os pedidos de permissão do Claude Code, e nada aqui precisa disso.
-
 | No Claude Code | O que acontece |
 |---|---|
 | `/cap-start` | Começa algo do zero: conversa sobre a ideia, confere o `.gitignore`, cria uma branch separada e monta o plano |
@@ -446,16 +444,16 @@ Vão junto o seu `CLAUDE.md`, o `settings.json` e as suas skills, agentes e coma
 
 Pronto. Ele baixa o repositório para a pasta ao lado e faz o primeiro envio. Daí em diante, envia sozinho o que há de novo sempre que você fecha uma sessão do Claude Code. Para enviar na hora, clique em **Sincronizar agora** no widget ou rode `.\sync.cmd`. O painel mostra há quanto tempo foi o último envio.
 
-**É um backup, não uma sincronização de mão dupla.** Cada envio grava as versões deste PC por cima das guardadas, até as que você não mudou aqui: fica valendo a do último PC que enviou. Skill, agente ou comando que você apaga neste PC sai da cópia no envio seguinte, e o que só existe em outro PC continua nela. Uma memória apagada no PC também continua. As versões anteriores ficam no histórico do Git.
+**Usa em mais de um PC?** Cada envio leva só o que você mudou naquele PC. O que mudou no outro continua na cópia, e o `.\update.cmd` traz para cá. Se você mudar o mesmo arquivo nos dois, vale o do último que enviou. Skill, agente ou comando que você apaga em um PC sai da cópia no envio seguinte, e no outro continua até você apagar lá também. Uma memória apagada no PC continua na cópia. As versões anteriores ficam no histórico do Git.
 
 | Quero | Comando |
 |---|---|
 | Ver se o envio está ligado | `.\memoria.cmd` |
-| Ver o que seria enviado, sem enviar | `.\sync.cmd --dry-run` |
+| Ver o que falta enviar e o que chegou de outro PC | `.\status.cmd` |
+| Trazer o que mudou em outro PC, ou a memória de um projeto que baixei depois | `.\update.cmd` |
 | Achar onde anotei uma coisa | `.\search-memory.cmd "termo"` |
 | Ver os projetos guardados | `.\restore.cmd --list` |
 | Trazer de volta a memória de um projeto, por cima da que está no PC | `.\restore.cmd loja-virtual` |
-| Trazer a memória de um projeto que baixei depois | `.\sync.cmd` e depois `.\setup.cmd` |
 | Comparar uma memória com a cópia guardada | `.\memory-diff.cmd loja-virtual MEMORY.md` |
 | Achar memórias velhas ou repetidas | `.\health.cmd` |
 | Parar de enviar deste PC | `.\memoria.cmd desligar` |
@@ -464,7 +462,9 @@ Pronto. Ele baixa o repositório para a pasta ao lado e faz o primeiro envio. Da
 1. Baixe primeiro os seus projetos, porque a memória só volta para o projeto que já está no PC. Diga onde eles ficam com `.\add-project.cmd C:\projetos --root --no-sync`.
 2. Repita os passos 2 e 3. O `ligar` traz tudo de volta antes de enviar qualquer coisa.
 
-A memória que já existe nesse PC fica como está, e depois é ela que vai para a cópia. O `CLAUDE.md`, as skills, os agentes e os comandos voltam por cima: a versão do PC que for diferente vai para `.claude\capybara-antes`, na sua pasta de usuário. O `settings.json` não volta sozinho.
+Se nesse PC já houver uma memória diferente da guardada, ela fica como está, e depois é ela que vai para a cópia. O `CLAUDE.md`, as skills, os agentes e os comandos voltam por cima: a versão do PC que for diferente vai para `.claude\capybara-antes`, na sua pasta de usuário. O `settings.json` não volta sozinho.
+
+Cada projeto é guardado com o nome da pasta dele. Dois projetos com pastas de mesmo nome ficam separados: o segundo ganha na frente o nome da pasta de cima, como `cliente-site`. Mudou um projeto de lugar ou de nome e quer continuar na cópia antiga? Veja o nome dela com `.\restore.cmd --list` e rode `.\add-project.cmd C:\novo\lugar --nome loja-virtual`.
 
 <details>
 <summary><b>O arquivo sources.json</b></summary>
@@ -484,7 +484,7 @@ Guarda as escolhas deste PC. Fica na pasta do capybara e não vai para o Git. O 
 | Chave | Para quê |
 |---|---|
 | `scan_roots` | As pastas onde ficam os seus projetos |
-| `extra_projects` | Projetos fora dessas pastas, para o painel de repositórios |
+| `extra_projects` | Projetos fora dessas pastas, ou guardados com outro nome: `{ "loja-virtual": "D:\\loja" }` |
 | `chat_projects` | Os projetos que terão as conversas copiadas. Começa vazia |
 | `memory_repo` | A pasta do repositório de memórias, se não for a que está ao lado |
 | `sync` | `false` desliga o envio. Prefira `.\memoria.cmd desligar`, que também trava o `git push` |
@@ -505,9 +505,9 @@ Confira a opção antes de apertar Enter: vários comandos ignoram uma opção q
 | Comando | O que faz |
 |---|---|
 | `capybara.cmd` | Atualiza e abre o widget |
-| `status.cmd` | Mostra a pasta, o Git, os hooks, as skills e os últimos envios |
+| `status.cmd` | Mostra o que falta enviar, o Git, os hooks, as skills e os últimos envios |
 | `doctor.cmd` | Procura problemas no repositório e na instalação. `--strict` trata aviso como erro |
-| `update.cmd` | Baixa a versão nova, instala as skills de novo e envia as memórias. Não roda se houver mudança sem commit na pasta. Com as memórias ligadas, rode `sync.cmd` antes, porque ele põe de volta a versão guardada do `CLAUDE.md` e das suas skills. `--no-setup` pula a instalação, `--force-clean` joga fora o que você mudou na pasta |
+| `update.cmd` | Baixa a versão nova, envia as memórias que mudaram aqui, traz as que mudaram em outro PC e instala as skills de novo. O que você mudou na pasta continua, e o que mexer nas mesmas linhas da versão nova vai para o `git stash`. `--so-baixar` só baixa, `--no-setup` não traz nem instala, `--force-clean` joga fora o que você mudou na pasta |
 | `renew.cmd` | [Aquece](#aquecer) a conta em uso. `--dry-run` só mostra o que faria, `--force` aquece mesmo com a sessão já contando |
 | `renew.cmd --diagnostico` | Mostra quais logins guardados estão desatualizados. Se algum aparecer, entre nele com `/login` e clique em **Adicionar a conta logada agora** |
 | `help.cmd` | Lista os comandos no terminal |
@@ -542,26 +542,26 @@ O `permissions.cmd grant-all` desliga todos os pedidos de permissão do Claude C
 |---|---|
 | `memoria.cmd` | Mostra se o envio está ligado. `ligar` e `desligar` mudam isso |
 | `sync.cmd` | Envia agora. `--dry-run` só mostra, `--no-chats` pula as conversas, `--no-pull` não baixa antes |
-| `setup.cmd` | Traz da cópia o que falta neste PC, põe de volta a versão guardada do `CLAUDE.md` e das suas skills e instala as skills do capybara |
+| `setup.cmd` | Traz da cópia o que falta ou é mais novo e instala as skills do capybara. O que você mudou aqui e ainda não enviou fica como está |
 | `restore.cmd <projeto>` | Traz a memória de um projeto, por cima da que está no PC. `--list` mostra quais existem, `--all` traz todos |
 | `search-memory.cmd "termo"` | Procura nas memórias. `--backup` procura na cópia, `--regex` aceita expressão regular |
 | `memory-diff.cmd <projeto> <memória>` | Compara uma memória com a cópia. Só com o projeto, lista as que ele tem |
 | `health.cmd` | Aponta memórias antigas, repetidas ou com o cabeçalho errado. `--days 30` muda o que é antigo |
 | `chats.cmd` | Mostra as conversas daqui e as guardadas. `backup` guarda as dos projetos em `chat_projects`, `restore` traz as que faltam |
 | `snapshot.cmd` | Marca a versão da semana no repositório de memórias, para poder voltar a ela |
-| `add-project.cmd <pasta> --root` | Inclui uma pasta de projetos. Sem `--root`, inclui um projeto só. `--no-sync` não envia as memórias em seguida |
+| `add-project.cmd <pasta> --root` | Inclui uma pasta de projetos. Sem `--root`, inclui um projeto só, e `--nome <projeto>` diz qual cópia é a dele. `--no-sync` não envia as memórias em seguida |
 | `discover.cmd` | Lista os projetos do PC e quais já têm memória. `--deep` procura em mais lugares |
 | `install-hook.cmd`, `uninstall-hook.cmd` | Coloca e tira o envio do fim da sessão |
 
 </details>
 
-**Linux e macOS.** O widget é feito para o Windows. Fora dele, `bash capybara.sh` instala e abre, mas sem início automático, atalho nem o painel de comandos. Se aparecer `Instalacao do cswap falhou`, rode `pipx install ./claude-swap` e abra de novo. No Linux, as contas só aparecem se você abrir assim:
+**Linux e macOS.** O widget é feito para o Windows. Fora dele, `bash capybara.sh` instala e abre, mas sem início automático, atalho nem o painel de comandos. Se a instalação do cswap falhar, instale o pipx (`sudo apt install pipx` ou `brew install pipx`) e rode de novo. No Linux, as contas só aparecem se você abrir assim:
 
 ```bash
 XDG_DATA_HOME="$HOME/.local/share" bash capybara.sh
 ```
 
-Quase todos os outros comandos têm versão `.sh`, com menos opções. As skills funcionam por lá como [plugin](#skills-e-comandos-de-barra), porque o instalador precisa do PowerShell.
+Quase todos os outros comandos têm versão `.sh`, com menos opções. No macOS eles pedem um bash mais novo que o do sistema: `brew install bash`. As skills funcionam por lá como [plugin](#skills-e-comandos-de-barra), porque o instalador precisa do PowerShell.
 
 ## Como funciona
 ```mermaid

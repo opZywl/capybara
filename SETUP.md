@@ -37,8 +37,9 @@ nem eh restaurada, e o resto funciona igual.
 | `sync.cmd --no-pull` | Pula o `git pull --rebase` que ele faz antes | sem rede |
 | `sync.cmd --no-chats` | Nao copia as conversas `.jsonl` | sync rapido |
 | `sync.cmd --check-only` | exit 1 se ha drift, 0 se sincronizado | CI/script |
-| `status.cmd` | Dashboard: drift, git, hook, logs, scan_roots | quando quiser ver o estado |
+| `status.cmd` | Dashboard: o que falta enviar, o que chegou de outro PC, git, hook, logs, scan_roots | quando quiser ver o estado |
 | `add-project.cmd <path>` | Adiciona projeto fora de scan_roots | projeto em local diferente |
+| `add-project.cmd <path> --nome <copia>` | Liga o projeto a uma copia que ja existe | pasta mudou de lugar, ou tem outro nome no outro PC |
 | `add-project.cmd <path> --root` | Adiciona scan_root (varre filhos) | nova pasta de projetos |
 | `restore.cmd --list` | Lista projetos no backup | descobrir o que pode restaurar |
 | `restore.cmd <projeto>` | Restaura memoria/skills de 1 projeto | recuperar memoria perdida |
@@ -55,16 +56,17 @@ nem eh restaurada, e o resto funciona igual.
 | `search-memory.cmd "<termo>"` | Busca full-text nas memorias (source) | "onde foi que falei sobre X?" |
 | `search-memory.cmd --backup "<termo>"` | Busca no `capybara-memory` | inspecao historica |
 | `search-memory.cmd --regex "<padrao>"` | Interpreta como regex | busca avancada |
-| `update.cmd` | git pull --rebase dos dois repos + setup + sync + status | apos outra maquina pushar |
-| `update.cmd --no-setup` | So pull + sync (mais rapido) | quando memoria nao mudou estrutura |
-| `update.cmd --force-clean` | Pull mesmo com dirty (perde mudancas locais) | use com cautela |
+| `update.cmd` | Baixa a versao nova, envia o que mudou aqui (`sync`), traz o que veio do outro PC (`setup`) e mostra o `status` | apos outra maquina enviar |
+| `update.cmd --so-baixar` | So baixa a versao nova. Eh o que o `capybara.cmd` usa | sem mexer em memoria nem skill |
+| `update.cmd --no-setup` | Baixa e envia, sem trazer nem reinstalar | mais rapido |
+| `update.cmd --force-clean` | Joga fora o que voce mudou na pasta antes de baixar | use com cautela |
 | `discover.cmd` | Lista todos projetos do PC com classificacao (BK/LM/NS/NM) | quando quiser visao geral |
 | `discover.cmd --deep` | Escaneia drives configurados em `discovery.scan_paths` | descobrir candidatos sem memoria |
 | `discover.cmd --ultra-deep` | Scan sem limite de profundidade (pesado) | uso pontual |
 | `add-project.cmd <path> --watch` | Adiciona em scan_roots + discovery.scan_paths | path novo a monitorar |
 | `add-project.cmd <path> --no-sync` | So adiciona, nao roda sync depois | quando vai adicionar varios |
 
-Todos tem versao `.sh` pra Linux/Mac/Git Bash.
+Quase todos tem versao `.sh` pra Linux/Mac/Git Bash. Eles pedem o bash 4.4 ou mais novo, e o do macOS eh o 3.2: `brew install bash`.
 
 ## Fluxo recomendado pra maquina nova
 
@@ -133,14 +135,23 @@ Criado automaticamente por `setup.cmd`, com a pasta em que o capybara foi clonad
 ## Como funciona a descoberta de projetos
 
 1. Sync varre `~/.claude/projects/` (qualquer pasta encoded do Claude, de qualquer disco)
-2. Pra cada uma, tenta resolver o source path real:
-   - Cache: `backups/projects/<nome>/SOURCE.txt` (gravado em syncs anteriores)
-   - Walk dos `scan_roots` do `sources.json`
-   - Walk geral do drive (fallback se nada acima funcionar)
+2. Pra cada uma, acha a pasta de verdade, nesta ordem:
+   - `extra_projects` do `sources.json`, se a pasta existe
+   - `backups/projects/<nome>/SOURCE.txt` (gravado em syncs anteriores), se leva a essa mesma pasta
+   - as pastas do disco, descendo pelo nome encoded a partir dos `scan_roots` e do disco
 3. Memory sempre eh backupeada (mesmo sem source path - basta existir em `~/.claude/projects/`)
 4. Skills/agents/commands so se source path resolvido E untracked upstream
 
 Isso significa que **se voce abrir Claude Code em qualquer pasta nova**, o sync vai pegar a memoria automaticamente, sem voce precisar adicionar manualmente.
+
+### Com que nome cada projeto fica na copia
+
+- O nome da pasta: `C:\projetos\site` vira `backups/projects/site`.
+- Se esse nome ja eh de outra pasta, entra na frente o nome da pasta de cima: `C:\projetos\cliente\site` vira `cliente-site`. O primeiro continua `site`.
+- Em outro PC, o projeto cai na copia que tem o mesmo caminho a partir do `scan_roots` de la.
+- `add-project.cmd <path> --nome <copia>` escolhe na mao. Serve pra quem mudou a pasta de lugar ou usa outro nome no outro PC. Veja os nomes com `restore.cmd --list`.
+
+Quando o sync cria uma copia nova, ele diz `Projeto novo` e o nome dela.
 
 ## Biblioteca Capybara de skills
 
@@ -267,7 +278,14 @@ Cada PC tem o seu `sources.json`, entao da pra ligar as memorias num e deixar de
 
 O `sync` faz `git pull --rebase origin main` no `capybara-memory` antes de qualquer write, pra commitar em cima do ultimo state do remote. `--no-pull` desliga.
 
-Ele so apaga da copia o que este PC ja mandou e nao tem mais. A lista do que foi mandado fica em `~/.claude/capybara-enviados.txt`, e nasce no primeiro envio. PC novo ou formatado nao tem a lista, entao nao apaga nada, e o que so existe em outro PC tambem fica.
+Cada PC anota em `~/.claude/capybara-enviados.txt` o SHA-256 do que mandou e do que recebeu. A nota decide quem eh mais novo:
+
+- O arquivo daqui eh igual a nota e o da copia mudou: veio do outro PC. O `sync` nao mexe nele, e o `setup` (ou o `update`) traz.
+- O arquivo daqui mudou desde a nota: eh daqui. O `sync` manda, e o `setup` deixa como esta.
+- Os dois mudaram: o `sync` manda o daqui, e o do outro PC fica no historico do Git.
+- Skill, agente ou comando que estava na nota e sumiu daqui: sai da copia.
+
+PC novo ou formatado nao tem a nota, entao nao apaga nada. Sem ela, um arquivo que ja apareceu no historico do `capybara-memory` conta como antigo.
 
 Cada maquina aparece no commit message: `sync: (memoria) [NOME-DO-PC] atualiza...`.
 
@@ -309,7 +327,12 @@ tests\run-all.cmd
 ```
 
 Os principais:
+- `test-instalador.ps1`, `test-instalador.sh` - `capybara.cmd` e `capybara.sh` com Node, npm, Python e Electron de mentira: o que cada um confere, instala e diz
+- `test-update.ps1`, `test-update.sh` - baixar a versao nova sem perder nem travar o que a pessoa mudou na pasta
 - `test-sync-dois-pcs.ps1`, `test-sync-dois-pcs.sh` - PC formatado, dois PCs, commit que falhou e repositorio vazio: so some da copia o que foi apagado de proposito
+- `test-dois-pcs-conteudo.ps1`, `test-dois-pcs-conteudo.sh` - cada PC envia so o que mudou nele, e recebe o que mudou no outro
+- `test-nomes-iguais.ps1`, `test-nomes-iguais.sh` - pastas com o mesmo nome nao misturam memoria, nem no mesmo PC nem entre dois
+- `test-permissions.ps1`, `test-permissions.sh` - `permissions` muda so o modo de aprovacao, e deixa em paz o arquivo que nao consegue ler
 - `test-hooks.ps1`, `test-hooks.sh` - os comandos dos hooks rodam como o Claude Code chama, e a skill chega no campo certo
 - `test-memoria.ps1`, `test-memoria-pc-novo.ps1`, `test-memoria-sh.sh` - desligado nao copia, nao commita, nao envia e nao restaura; religar manda o que mudou; PC novo restaura antes do primeiro envio
 - `test-sync-dry-run.ps1` - `sync --dry-run` e `--check-only` nao mexem em nenhum dos dois repos

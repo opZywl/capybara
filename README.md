@@ -378,8 +378,6 @@ This way the commands get a prefix: `/cap-start` becomes `/capybara:cap-start`.
 .\bootstrap.cmd
 ```
 
-At the end, it suggests running `permissions.cmd grant-all`. Do not: that turns off every permission prompt in Claude Code, and nothing here needs it.
-
 | In Claude Code | What happens |
 |---|---|
 | `/cap-start` | Starts something from scratch: talks the idea over, checks the `.gitignore`, creates a separate branch and writes the plan |
@@ -448,16 +446,16 @@ Your `CLAUDE.md`, your `settings.json` and your skills, agents and commands are 
 
 Done. It downloads the repository to the folder next to it and sends everything for the first time. From then on, it sends what is new by itself every time you close a Claude Code session. To send right away, click **Sincronizar agora** (sync now) in the widget or run `.\sync.cmd`. The panel shows how long ago the last one was.
 
-**It is a backup, not two-way sync.** Each time a PC sends, its versions replace the saved ones, even those you did not change there: the last PC to send wins. A skill, agent or command you delete on this PC leaves the copy the next time it sends, and whatever only exists on another PC stays in it. A memory deleted on the PC stays too. Earlier versions are in the Git history.
+**Using more than one PC?** Each PC only sends what you changed on it. What changed on the other one stays in the copy, and `.\update.cmd` brings it here. If you change the same file on both, the last one to send wins. A skill, agent or command you delete on one PC leaves the copy the next time it sends, and stays on the other until you delete it there too. A memory deleted on the PC stays in the copy. Earlier versions are in the Git history.
 
 | I need to | Command |
 |---|---|
 | See whether sending is on | `.\memoria.cmd` |
-| See what would be sent, without sending | `.\sync.cmd --dry-run` |
+| See what is left to send and what came from another PC | `.\status.cmd` |
+| Bring what changed on another PC, or the memory of a project I downloaded later | `.\update.cmd` |
 | Find where I wrote something down | `.\search-memory.cmd "term"` |
 | See the saved projects | `.\restore.cmd --list` |
 | Bring back a project's memory, over the one on the PC | `.\restore.cmd online-shop` |
-| Bring the memory of a project I downloaded later | `.\sync.cmd` and then `.\setup.cmd` |
 | Compare a memory with the saved copy | `.\memory-diff.cmd online-shop MEMORY.md` |
 | Find old or duplicated memories | `.\health.cmd` |
 | Stop sending from this PC | `.\memoria.cmd desligar` |
@@ -466,7 +464,9 @@ Done. It downloads the repository to the folder next to it and sends everything 
 1. Download your projects first, because a memory only goes back to a project that is already on the PC. Say where they are with `.\add-project.cmd C:\projects --root --no-sync`.
 2. Repeat steps 2 and 3. `ligar` brings everything back before sending anything.
 
-A memory that already exists on that PC stays as it is, and is then the one that goes to the copy. `CLAUDE.md`, the skills, the agents and the commands come back over what is there: a version on the PC that differs goes to `.claude\capybara-antes`, in your user folder. `settings.json` does not come back by itself.
+If that PC already has a memory that differs from the saved one, it stays as it is, and is then the one that goes to the copy. `CLAUDE.md`, the skills, the agents and the commands come back over what is there: a version on the PC that differs goes to `.claude\capybara-antes`, in your user folder. `settings.json` does not come back by itself.
+
+Each project is saved under the name of its folder. Two projects whose folders have the same name stay apart: the second one gets the name of the folder above it in front, as in `client-site`. Moved or renamed a project and want to keep using the old copy? See its name with `.\restore.cmd --list` and run `.\add-project.cmd C:\new\place --nome online-shop` (`--nome` means name).
 
 <details>
 <summary><b>The sources.json file</b></summary>
@@ -486,7 +486,7 @@ It keeps the choices of this PC. It lives in the capybara folder and does not go
 | Key | What for |
 |---|---|
 | `scan_roots` | The folders where your projects are |
-| `extra_projects` | Projects outside those folders, for the repositories panel |
+| `extra_projects` | Projects outside those folders, or saved under another name: `{ "online-shop": "D:\\shop" }` |
 | `chat_projects` | The projects whose conversations will be copied. Starts empty |
 | `memory_repo` | The folder of the memory repository, if it is not the one next to capybara's |
 | `sync` | `false` turns sending off. Prefer `.\memoria.cmd desligar`, which also locks `git push` |
@@ -507,9 +507,9 @@ Check the option before pressing Enter: several commands ignore an option they d
 | Command | What it does |
 |---|---|
 | `capybara.cmd` | Updates and opens the widget |
-| `status.cmd` | Shows the folder, Git, the hooks, the skills and the last syncs |
+| `status.cmd` | Shows what is left to send, Git, the hooks, the skills and the last syncs |
 | `doctor.cmd` | Looks for problems in the repository and in the installation. `--strict` treats warnings as errors |
-| `update.cmd` | Downloads the new version, installs the skills again and sends the memories. It does not run if the folder has uncommitted changes. With the memories on, run `sync.cmd` first, because it puts back the saved version of `CLAUDE.md` and of your skills. `--no-setup` skips the installation, `--force-clean` throws away what you changed in the folder |
+| `update.cmd` | Downloads the new version, sends the memories that changed here, brings the ones that changed on another PC and installs the skills again. What you changed in the folder stays, and whatever touches the same lines as the new version goes to `git stash`. `--so-baixar` only downloads, `--no-setup` neither brings nor installs, `--force-clean` throws away what you changed in the folder |
 | `renew.cmd` | [Warms up](#warming-up) the account in use. `--dry-run` only shows what it would do, `--force` does it even if the session is already counting |
 | `renew.cmd --diagnostico` | Shows which saved logins are out of date. If one shows up, sign in to it with `/login` and click **Adicionar a conta logada agora** |
 | `help.cmd` | Lists the commands in the terminal |
@@ -544,26 +544,26 @@ Check the option before pressing Enter: several commands ignore an option they d
 |---|---|
 | `memoria.cmd` | Shows whether sending is on. `ligar` and `desligar` turn it on and off |
 | `sync.cmd` | Sends now. `--dry-run` only shows, `--no-chats` skips the conversations, `--no-pull` does not download first |
-| `setup.cmd` | Brings from the copy what this PC is missing, puts back the saved version of `CLAUDE.md` and of your skills, and installs capybara's skills |
+| `setup.cmd` | Brings from the copy what is missing or newer, and installs capybara's skills. What you changed here and have not sent yet stays as it is |
 | `restore.cmd <project>` | Brings back a project's memory, over the one on the PC. `--list` shows which ones exist, `--all` brings them all |
 | `search-memory.cmd "term"` | Searches the memories. `--backup` searches the copy, `--regex` accepts a regular expression |
 | `memory-diff.cmd <project> <memory>` | Compares a memory with the copy. With only the project, lists the ones it has |
 | `health.cmd` | Points out memories that are old, duplicated or have a bad header. `--days 30` changes what counts as old |
 | `chats.cmd` | Shows the conversations here and the saved ones. `backup` saves those of the projects in `chat_projects`, `restore` brings the missing ones |
 | `snapshot.cmd` | Marks this week's version in the memory repository, so you can go back to it |
-| `add-project.cmd <folder> --root` | Adds a folder of projects. Without `--root`, adds a single project. `--no-sync` does not send the memories afterwards |
+| `add-project.cmd <folder> --root` | Adds a folder of projects. Without `--root`, adds a single project, and `--nome <project>` says which copy is its own. `--no-sync` does not send the memories afterwards |
 | `discover.cmd` | Lists the projects on the PC and which ones already have memories. `--deep` looks in more places |
 | `install-hook.cmd`, `uninstall-hook.cmd` | Adds and removes the sync at the end of the session |
 
 </details>
 
-**Linux and macOS.** The widget is made for Windows. Elsewhere, `bash capybara.sh` installs and opens it, but without automatic startup, the shortcut or the command panel. If it says `Instalacao do cswap falhou` (installing cswap failed), run `pipx install ./claude-swap` and open it again. On Linux, the accounts only show up if you open it like this:
+**Linux and macOS.** The widget is made for Windows. Elsewhere, `bash capybara.sh` installs and opens it, but without automatic startup, the shortcut or the command panel. If installing cswap fails, install pipx (`sudo apt install pipx` or `brew install pipx`) and run it again. On Linux, the accounts only show up if you open it like this:
 
 ```bash
 XDG_DATA_HOME="$HOME/.local/share" bash capybara.sh
 ```
 
-Almost every other command has a `.sh` version, with fewer options. The skills work there as a [plugin](#skills-and-slash-commands), because the installer needs PowerShell.
+Almost every other command has a `.sh` version, with fewer options. On macOS they need a newer bash than the system's: `brew install bash`. The skills work there as a [plugin](#skills-and-slash-commands), because the installer needs PowerShell.
 
 ## How it works
 ```mermaid
