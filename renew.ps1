@@ -96,7 +96,7 @@ $cswap = (Get-Command cswap -ErrorAction SilentlyContinue)
 if (-not $cswap) { $cswap = (Get-Command cswap.exe -ErrorAction SilentlyContinue) }
 if (-not $cswap) {
     Write-Host "[X] 'cswap' nao encontrado no PATH." -ForegroundColor Red
-    Write-Host "    Instale com: pipx install claude-swap   (ou rode .\bootstrap.cmd)" -ForegroundColor DarkGray
+    Write-Host "    Instale com: .\capybara.cmd" -ForegroundColor DarkGray
     exit 1
 }
 $claude = (Get-Command claude -ErrorAction SilentlyContinue)
@@ -191,9 +191,8 @@ if ($Diag) {
         foreach ($e in $envenenadas) {
             Write-Host ""
             Write-Host "  Conta $($e.Num) ($($e.Email))" -ForegroundColor Yellow
-            Write-Host "  recuperar com:" -ForegroundColor DarkGray
-            Write-Host "    `$env:CLAUDE_CONFIG_DIR='$($e.Perfil)'; cswap add --slot $($e.Num); Remove-Item env:CLAUDE_CONFIG_DIR" -ForegroundColor Gray
-            Write-Host "  (isso marca a conta como ativa - troque de volta depois se precisar)" -ForegroundColor DarkGray
+            Write-Host "  para recuperar, entre nela com /login no Claude Code e rode:" -ForegroundColor DarkGray
+            Write-Host "    cswap add --slot $($e.Num)" -ForegroundColor Gray
         }
     }
     exit 0

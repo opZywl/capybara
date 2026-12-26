@@ -63,7 +63,7 @@ diz "${CINZA}-----------------------------${ZERO}"
 # ---------- pre-flight ----------
 command -v cswap >/dev/null 2>&1 || {
     echo "${VERM}[X] 'cswap' nao encontrado no PATH.${ZERO}"
-    echo "    Instale com: pipx install claude-swap   (ou rode ./bootstrap.sh)"
+    echo "    Instale com: bash capybara.sh"
     exit 1
 }
 command -v claude >/dev/null 2>&1 || {
