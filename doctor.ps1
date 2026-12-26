@@ -272,11 +272,13 @@ Test-Command 'node'
 
 if (Get-Command node -ErrorAction SilentlyContinue) {
     Push-Location $repoRoot
+    $antes = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
         $nodeOut = & node --check .opencode\plugins\capybara.js 2>&1
         if ($LASTEXITCODE -eq 0) { Add-Ok 'OpenCode plugin passa node --check' }
         else { Add-Error "OpenCode plugin com erro de sintaxe: $($nodeOut -join ' | ')" }
-    } finally { Pop-Location }
+    } finally { $ErrorActionPreference = $antes; Pop-Location }
 }
 
 if (-not $ci) { Test-UserInstall }

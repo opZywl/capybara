@@ -5,6 +5,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
+. "${REPO_ROOT}/lib-paths.sh"
+pede_python || exit 1
 ERRORS=0
 WARNINGS=0
 OKS=0
@@ -18,7 +20,7 @@ need_file() {
 }
 
 json_ok() {
-  python -m json.tool "${REPO_ROOT}/$1" >/dev/null && ok "$1 JSON valido" || err "$1 JSON invalido"
+  "$PYTHON_DAQUI" -m json.tool "${REPO_ROOT}/$1" >/dev/null && ok "$1 JSON valido" || err "$1 JSON invalido"
 }
 
 skill_tree_ok() {
@@ -42,12 +44,12 @@ skill_tree_ok() {
 }
 
 gitignore_hygiene_ok() {
-  local bad
-  if ! git ls-files >/tmp/capybara-doctor-tracked.txt 2>/dev/null; then
+  local bad rastreados
+  if ! rastreados="$(git ls-files 2>/dev/null)"; then
     warn "nao foi possivel auditar arquivos rastreados pelo git"
     return
   fi
-  bad="$(grep -E '(^|/)(node_modules|\.next|\.nuxt|\.output|\.vercel|\.turbo|coverage|playwright-report|test-results|\.cache|tmp|temp|\.local|\.capybara|uploads|storage)(/|$)|(^|/)public/uploads/|(^|/)\.env($|[./])' /tmp/capybara-doctor-tracked.txt | grep -Ev '(^|/)\.env\.example$' || true)"
+  bad="$(grep -E '(^|/)(node_modules|\.next|\.nuxt|\.output|\.vercel|\.turbo|coverage|playwright-report|test-results|\.cache|tmp|temp|\.local|\.capybara|uploads|storage)(/|$)|(^|/)public/uploads/|(^|/)\.env($|[./])' <<< "$rastreados" | grep -Ev '(^|/)\.env\.example$' || true)"
   if [[ -n "$bad" ]]; then
     echo "$bad" | head -n 10 >&2
     err "git rastreia arquivos/pastas que deveriam ser ignorados"
@@ -81,7 +83,7 @@ for f in package.json .codex-plugin/plugin.json .claude-plugin/plugin.json .curs
   json_ok "$f"
 done
 
-version="$(python - <<'PY'
+version="$("$PYTHON_DAQUI" - <<'PY'
 import json, pathlib
 root = pathlib.Path('.')
 files = ['package.json','.codex-plugin/plugin.json','.cursor-plugin/plugin.json','gemini-extension.json']
@@ -98,10 +100,10 @@ for forbidden in hooks/hooks.json hooks/hooks-cursor.json hooks/run-hook.cmd hoo
 done
 ok "hooks/ reservado para git hooks"
 
-if grep -RInE 'github\.com/obra/capybara|github\.com/obra/superpowers|using-superpowers|Jesse Vincent|Prime Radiant' \
+if achado="$(grep -RInE 'github\.com/obra/capybara|github\.com/obra/superpowers|using-superpowers|Jesse Vincent|Prime Radiant' \
   "${REPO_ROOT}/skills" "${REPO_ROOT}/docs" "${REPO_ROOT}/agent-hooks" \
-  "${REPO_ROOT}/commands" "${REPO_ROOT}/agents" "${REPO_ROOT}/.opencode" "${REPO_ROOT}/.claude-plugin" "${REPO_ROOT}/.codex-plugin" "${REPO_ROOT}/.cursor-plugin" >/tmp/capybara-doctor-branding.txt 2>/dev/null; then
-  cat /tmp/capybara-doctor-branding.txt >&2
+  "${REPO_ROOT}/commands" "${REPO_ROOT}/agents" "${REPO_ROOT}/.opencode" "${REPO_ROOT}/.claude-plugin" "${REPO_ROOT}/.codex-plugin" "${REPO_ROOT}/.cursor-plugin" 2>/dev/null)"; then
+  echo "$achado" >&2
   err "arquivos ativos contem branding legado"
 else
   ok "arquivos ativos sem branding legado"
