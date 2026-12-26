@@ -20,6 +20,10 @@ function Assert-Eq($actual, $expected, $name) {
     }
 }
 
+foreach ($d in @('2026-12-31', '2026-W53'), @('2027-01-01', '2026-W53'), @('2027-01-03', '2026-W53'), @('2027-01-04', '2027-W01'), @('2024-12-29', '2024-W52'), @('2024-12-30', '2025-W01'), @('2026-01-01', '2026-W01')) {
+    Assert-Eq (Get-SemanaIso ([datetime]$d[0])) $d[1] "semana ISO de $($d[0])"
+}
+
 # 1. Encoding basico (Windows)
 Assert-Eq (Get-EncodedName "C:\Users\ana\projetos\capybara") `
     "c--Users-ana-projetos-capybara" `

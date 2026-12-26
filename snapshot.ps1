@@ -21,11 +21,8 @@ if ($bloqueio) {
     exit 1
 }
 
-$now = Get-Date
-$cal = New-Object System.Globalization.GregorianCalendar
-$week = $cal.GetWeekOfYear($now, [System.Globalization.CalendarWeekRule]::FirstFourDayWeek, [DayOfWeek]::Monday)
-$year = $now.Year
-$tagName = "snapshot-{0:D4}-W{1:D2}" -f $year, $week
+$semana = Get-SemanaIso (Get-Date)
+$tagName = "snapshot-$semana"
 
 Push-Location (Get-MemoryRepo $repoRoot)
 try {
@@ -46,7 +43,7 @@ try {
     }
 
     Write-Host "Criando tag '$tagName'..." -ForegroundColor Cyan
-    $msg = "Snapshot semanal $year semana $week"
+    $msg = "Snapshot semanal $semana"
     $tagOut = & git tag -a $tagName -m $msg 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Falha ao criar tag:" -ForegroundColor Red
