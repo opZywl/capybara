@@ -27,7 +27,7 @@ class Falso {
 
 $base = Join-Path ([IO.Path]::GetTempPath()) ('capybara-inst-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $bin = Join-Path $base 'bin'
-$raiz = Join-Path $base 'pasta do capybara'
+$raiz = Join-Path $base 'Oba! pasta do capybara'
 $origem = Join-Path $base 'origem'
 $electron = Join-Path $raiz 'widget\node_modules\electron'
 $gitDir = Split-Path $script:gitReal -Parent

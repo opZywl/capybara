@@ -212,7 +212,7 @@ Adiciona em `~/.claude/settings.json`:
       {
         "matcher": ".*",
         "hooks": [
-          { "type": "command", "command": "\"C:/<pasta>/capybara/sync.cmd\" --background", "timeout": 15 }
+          { "type": "command", "command": "cd \"C:/<pasta>/capybara\" && cmd.exe //d //c \".\\sync.cmd\" --background", "timeout": 15 }
         ]
       }
     ]
@@ -222,7 +222,7 @@ Adiciona em `~/.claude/settings.json`:
 
 Toda vez que Claude Code encerrar uma sessao (em qualquer projeto), dispara `sync.cmd --background` que faz tudo silenciosamente. Voce nunca precisa lembrar.
 
-O caminho vai entre aspas e com barra normal porque no Windows quem chama o hook eh o Git Bash. Se o seu `settings.json` ainda tem a forma antiga, com `cmd /c`, ela nao roda: use `install-hook.cmd` e `skills.cmd install` uma vez pra trocar.
+No Windows quem chama o hook eh o Git Bash. Por isso ele entra na pasta antes e so depois chama o `sync.cmd`: assim funciona ate com `&`, `^` ou parenteses no nome da pasta. Se o seu `settings.json` tem uma forma antiga, use `install-hook.cmd` e `skills.cmd install` uma vez pra trocar. A que comeca com `cmd /c` nao roda.
 
 Backup do `settings.json` em `settings.json.bak-<timestamp>` antes de mexer.
 

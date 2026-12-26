@@ -14,7 +14,7 @@ mkdir -p "${LOG_DIR}"
 # No WSL o cmd.exe tambem responde, mas a pasta e a memoria sao as do Linux
 if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* || "${OS:-}" == "Windows_NT" ]]; then
   if [[ -f "${REPO_ROOT}/sync.cmd" ]]; then
-    "${REPO_ROOT}/sync.cmd" --background >> "${LOG_DIR}/session-end.log" 2>&1 &
+    (cd "${REPO_ROOT}" && cmd.exe //d //c '.\sync.cmd' --background) >> "${LOG_DIR}/session-end.log" 2>&1 &
   fi
 else
   # Unix — usa sync.sh

@@ -1,6 +1,7 @@
 @echo off
-setlocal enabledelayedexpansion
+setlocal disabledelayedexpansion
 cd /d "%~dp0"
+setlocal enabledelayedexpansion
 
 set "BUILD=0"
 set "NOSWAP=0"
@@ -50,9 +51,9 @@ echo.
 echo [2/6] Baixando a versao nova...
 rem O pull pode trocar este arquivo. Dentro dos parenteses o cmd ja leu tudo, e a versao nova comeca do zero.
 (
-  call "%~dp0update.cmd" --so-baixar
+  cmd /d /c .\update.cmd --so-baixar
   if errorlevel 1 echo   [AVISO] Sigo com a versao que ja esta neste computador.
-  call "%~f0" %* --ja-atualizado
+  call .\capybara.cmd %* --ja-atualizado
   exit /b !errorlevel!
 )
 

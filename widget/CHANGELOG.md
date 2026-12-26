@@ -6,6 +6,14 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: capybara em pasta com acento, `&`, `^`, `!` ou `%` no nome
+
+- Com acento, `^` ou `%`, os comandos não rodavam fora da pasta dele.
+- Com `&` ou `^`, o envio ao fechar a sessão e a skill do começo falhavam sem
+  aviso. Com `!`, o `capybara.cmd` não abria.
+- Quem já instalou em uma pasta assim roda uma vez `.\skills.cmd install` e, se usa
+  as memórias, `.\install-hook.cmd`. Depois abre outro terminal.
+
 ### Corrigido: instalar e tirar as skills e os hooks
 
 - `skills.cmd install` apagava skill sua com nome igual ao de uma do capybara sem o

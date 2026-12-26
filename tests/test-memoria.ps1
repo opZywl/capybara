@@ -71,7 +71,7 @@ try {
     Check "ligar: sai com 0 (veio $($r.Ec): $($r.Saida))" ($r.Ec -eq 0)
     Check 'ligar: grava sync true' ((Get-Sources $sbx).sync -eq $true)
     Check 'ligar: libera o push' (Test-PushPassa $sbx)
-    Check 'ligar: instala o hook deste capybara' ((Get-Content $settings -Raw | ConvertFrom-Json).hooks.SessionEnd[0].hooks[0].command -ceq "`"$($sbx.Raiz.Replace('\', '/'))/sync.cmd`" --background")
+    Check 'ligar: instala o hook deste capybara' ((Get-Content $settings -Raw | ConvertFrom-Json).hooks.SessionEnd[0].hooks[0].command -ceq "cd `"$($sbx.Raiz.Replace('\', '/'))`" && cmd.exe //d //c `".\sync.cmd`" --background")
     Check 'ligar: ja envia, sem esperar a sessao fechar' ((Get-CommitsOrigin $sbx) -eq $origin + 1 -and (Get-NoOrigin $sbx 'backups/projects/fake-proj/memory/a.md') -eq 'memoria a')
     Check 'ligar pela primeira vez: restaura o que estava guardado' ([IO.File]::ReadAllText($claudeMd) -eq 'do backup')
     $copias = @(Get-ChildItem (Join-Path $sbx.Home '.claude\capybara-antes') -Recurse -File -Filter 'CLAUDE.md' -ErrorAction SilentlyContinue)

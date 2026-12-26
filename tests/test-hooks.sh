@@ -47,7 +47,7 @@ check "sem a skill, nao escreve nada" test -z "$(inicio CLAUDE_PROJECT_DIR=/x)"
 
 printf '@echo off\r\necho %%* > "%%~dp0rodou.txt"\r\n' > "${raiz}/sync.cmd"
 printf '#!/usr/bin/env bash\necho "$*" > "$(dirname "$0")/rodou.txt"\n' > "${raiz}/sync.sh"
-sh -c "\"${raiz}/agent-hooks/run-hook.cmd\" session-end" >/dev/null 2>&1
+sh -c "bash \"${raiz}/agent-hooks/run-hook.cmd\" session-end" >/dev/null 2>&1
 for _ in $(seq 50); do [[ -s "${raiz}/rodou.txt" ]] && break; sleep 0.1; done
 check "fim de sessao: dispara o envio" grep -qs -e --background "${raiz}/rodou.txt"
 
@@ -62,7 +62,7 @@ comandos = [h['command'] for e in ganchos['hooks'].values() for g in e for h in 
 variaveis = {v for c in comandos for v in re.findall(r'\$\{(\w+)\}', c)}
 assert variaveis == {'CLAUDE_PLUGIN_ROOT'}, variaveis
 for c in comandos:
-    caminho, nome = re.fullmatch(r'"\$\{CLAUDE_PLUGIN_ROOT\}/(.+)" ([\w-]+)', c).groups()
+    caminho, nome = re.fullmatch(r'bash "\$\{CLAUDE_PLUGIN_ROOT\}/(.+)" ([\w-]+)', c).groups()
     assert (raiz / caminho).is_file() and (raiz / caminho).with_name(nome).is_file(), c
 PY
 check "plugin: sem versao fixa, cada commit novo chega em quem instalou" python3 - "$REPO_ROOT" <<'PY'

@@ -34,7 +34,7 @@ $sbx = $null
 $projetoAntes = $env:CLAUDE_PROJECT_DIR
 try {
     $bash = Find-GitBash
-    $sbx = New-SyncSandbox " com espa$([char]0xE7)o"
+    $sbx = New-SyncSandbox " P&D (1)^$([char]0xE7)"
     Copy-Scripts $sbx 'install-hook.ps1', 'uninstall-hook.ps1', 'skills.ps1'
     foreach ($pasta in 'agent-hooks', 'skills\capybara-using-capybara') {
         $destino = Join-Path $sbx.Raiz $pasta
@@ -62,7 +62,7 @@ try {
     $fim = @(Get-Ganchos 'SessionEnd')
     Check "install-hook: sai com 0 (veio $($r.Ec): $($r.Saida))" ($r.Ec -eq 0)
     Check 'install-hook: troca o comando antigo em vez de somar' ($fim.Count -eq 1)
-    Check "install-hook: chama o sync.cmd direto (veio $($fim[0].hooks[0].command))" ($fim[0].hooks[0].command -ceq "`"$raizBarra/sync.cmd`" --background")
+    Check "install-hook: entra na pasta e chama o sync.cmd (veio $($fim[0].hooks[0].command))" ($fim[0].hooks[0].command -ceq "cd `"$raizBarra`" && cmd.exe //d //c `".\sync.cmd`" --background")
     $saida = Invoke-ComoClaude $fim[0].hooks[0].command
     $marca = Join-Path $sbx.Raiz 'rodou.txt'
     Check "fim de sessao: o sync.cmd roda no Git Bash (saida: $saida)" ((Test-Path -LiteralPath $marca) -and (Get-Content -LiteralPath $marca -Raw) -match '--background')
@@ -71,7 +71,7 @@ try {
     $inicio = @(Get-Ganchos 'SessionStart')
     Check "skills install: sai com 0 (veio $($r.Ec): $($r.Saida))" ($r.Ec -eq 0)
     Check 'skills install: troca o comando antigo e mantem o que e do usuario' ($inicio.Count -eq 2 -and $inicio[0].hooks[0].command -eq 'meu.cmd')
-    Check "skills install: chama o run-hook.cmd direto (veio $($inicio[-1].hooks[0].command))" ($inicio[-1].hooks[0].command -ceq "`"$raizBarra/agent-hooks/run-hook.cmd`" session-start")
+    Check "skills install: entra na pasta e chama o run-hook.cmd (veio $($inicio[-1].hooks[0].command))" ($inicio[-1].hooks[0].command -ceq "cd `"$raizBarra/agent-hooks`" && cmd.exe //d //c `".\run-hook.cmd`" session-start")
     Check 'skills install: a skill da pessoa com nome parecido fica' ((Test-Path -LiteralPath $minhaSkill) -and (Get-Content -LiteralPath $minhaSkill -Raw) -match 'minha versao')
     $saida = Invoke-ComoClaude $inicio[-1].hooks[0].command
     $contexto = try { ($saida | ConvertFrom-Json).hookSpecificOutput.additionalContext } catch { '' }
@@ -84,7 +84,8 @@ try {
 
     $marcaPlugin = Join-Path $sbx.Raiz 'rodou.txt'
     Remove-Item -LiteralPath $marcaPlugin
-    $null = Invoke-ComoClaude "`"$raizBarra/agent-hooks/run-hook.cmd`" session-end"
+    $doPlugin = (Get-Content -LiteralPath (Join-Path $sbx.Raiz 'agent-hooks\hooks.json') -Raw | ConvertFrom-Json).hooks.SessionEnd[0].hooks[0].command
+    $null = Invoke-ComoClaude $doPlugin.Replace('${CLAUDE_PLUGIN_ROOT}', $raizBarra)
     for ($i = 0; $i -lt 50 -and -not (Test-Path -LiteralPath $marcaPlugin); $i++) { Start-Sleep -Milliseconds 100 }
     Check 'fim de sessao pelo plugin: o sync.cmd roda' (Test-Path -LiteralPath $marcaPlugin)
 

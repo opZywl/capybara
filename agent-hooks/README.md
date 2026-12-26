@@ -18,7 +18,7 @@ Pasta dedicada a **hooks consumidos pelo agente** (Claude Code, Cursor). Separad
 
 ```
 inicio de sessao → matcher (startup|clear|compact) bate
-  → ${CLAUDE_PLUGIN_ROOT}/agent-hooks/run-hook.cmd session-start
+  → bash "${CLAUDE_PLUGIN_ROOT}/agent-hooks/run-hook.cmd" session-start
   → bash agent-hooks/session-start
   → JSON com using-capybara escapado → injetado no contexto inicial do agente
 ```
@@ -29,7 +29,7 @@ A skill `capybara-using-capybara` ensina o agente a invocar as outras skills do 
 
 ```
 fim de sessao (matcher .*) →
-  → ${CLAUDE_PLUGIN_ROOT}/agent-hooks/run-hook.cmd session-end
+  → bash "${CLAUDE_PLUGIN_ROOT}/agent-hooks/run-hook.cmd" session-end
   → bash agent-hooks/session-end
   → fork em background: sync.cmd --background
   → memorias desligadas neste PC: para aqui

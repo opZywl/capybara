@@ -131,6 +131,11 @@ function Install-CapybaraCommandDiscovery {
                 $shimWarnings += "shim existente nao-Capybara preservado: $shim"
                 continue
             }
+            if ($repoFull -match '[^\x20-\x7E]|[%^]') {
+                if (-not $DryRun -and (Test-Path $shim)) { Remove-Item -LiteralPath $shim -Force }
+                $shimSkipped++
+                continue
+            }
             if (-not $DryRun) {
                 [System.IO.File]::WriteAllText($shim, (New-CapybaraCommandShimContent $launcher), $capybaraUtf8NoBom)
             }

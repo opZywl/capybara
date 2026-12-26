@@ -98,7 +98,7 @@ function Get-MemoriaBloqueio {
 }
 
 function Get-ComandoHook([string]$script, [string]$argumentos) {
-    return '"' + $script.Replace('\', '/') + '" ' + $argumentos
+    return 'cd "' + (Split-Path $script -Parent).Replace('\', '/') + '" && cmd.exe //d //c ".\' + (Split-Path $script -Leaf) + '" ' + $argumentos
 }
 
 function Test-IsCapybaraSyncEntry($entry) {
