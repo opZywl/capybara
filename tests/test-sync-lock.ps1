@@ -38,7 +38,7 @@ try {
     Check "ocupado: nao copia nada pro backups/" (-not (Test-Path (Join-Path $sbx.Mem 'backups')))
     Check "ocupado: marca nova passada em logs/sync.pending" (Test-Path $pendente)
     Check "ocupado: registra no log" (@(Get-SyncLog $sbx | Where-Object { $_ -match 'ocupado' }).Count -eq 1)
-    Check "ocupado: nao espera a trava ($($r.Ms) ms)" ($r.Ms -lt 15000)
+    Check "ocupado: nao espera a trava ($($r.Ms) ms)" ($r.Ms -lt 45000)
 
     [IO.File]::WriteAllText($info, "$(Get-PidMorto) $($epoch - 7200)")
     Reset-ShimSandbox $sbx

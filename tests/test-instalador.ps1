@@ -100,6 +100,7 @@ try {
     Publish-Origem 'primeira'
     Invoke-GitSbx $base clone -q $origem $raiz | Out-Null
 
+    Set-Falso 'py' '.~1~'
     $r = Invoke-Instalador
     Check "sem Node.js: diz qual falta e para (ec $($r.Ec))" ($r.Ec -eq 1 -and $r.Saida -match '\[X\] Falta o Node\.js' -and $r.Saida -match 'Parei aqui')
 
@@ -113,7 +114,7 @@ try {
     Check "npm install falhou na primeira vez: para (ec $($r.Ec))" ($r.Ec -eq 1 -and $r.Saida -match '\[X\] O npm install falhou')
 
     Set-Npm 0 $true
-    Set-Falso 'electron' '.~0~~20000'
+    Set-Falso 'electron' '.~0~~120000'
     $r = Invoke-Instalador
     Check "primeira vez, sem Python: instala as dependencias e abre (ec $($r.Ec): $($r.Saida))" ($r.Ec -eq 0 -and $r.Chamadas -match 'npm install --no-save' -and $r.Chamadas -match '(?m)^electron widget')
     Check 'sem Python: avisa, e o aviso aparece inteiro' ($r.Saida -match '\[AVISO\] Nao achei o Python 3\.12')
