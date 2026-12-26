@@ -4,6 +4,7 @@
 param([ValidatePattern('^([1-9]\d*/[1-9]\d*)?$')][string]$Parte = '')
 
 $ErrorActionPreference = 'Continue'
+if ($env:CAPYBARA_PAINEL) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} }
 
 $testes = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'test-*.ps1' | Sort-Object { $_.Name -ne 'test-sintaxe.ps1' }, Name)
 if ($Parte) {

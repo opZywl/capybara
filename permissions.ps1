@@ -10,6 +10,7 @@
 # Cada arquivo ganha antes uma copia .bak-AAAAMMDD-HHMMSS. O que nao da para ler fica como esta.
 
 $ErrorActionPreference = 'Stop'
+if ($env:CAPYBARA_PAINEL) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} }
 
 $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { [Environment]::GetFolderPath('UserProfile') }
 $claudeHome = Join-Path $userHome '.claude'

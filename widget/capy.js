@@ -76,7 +76,13 @@ function executar(cmd, args = [], timeout = 240000) {
           path.join(repoRoot(), SCRIPTS[cmd]),
           ...args,
         ],
-        { cwd: repoRoot(), timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+        {
+          cwd: repoRoot(),
+          timeout,
+          windowsHide: true,
+          maxBuffer: 8 * 1024 * 1024,
+          env: { ...process.env, CAPYBARA_PAINEL: '1' },
+        },
         (err, stdout, stderr) => {
           const texto = limpaAnsi(stdout) + (stderr ? `\n${limpaAnsi(stderr)}` : '')
           resolve({ ok: !err, texto: texto.replace(/^\s*\n/, '').trimEnd() || (err ? String(err.message) : 'sem saida') })

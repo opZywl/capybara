@@ -84,6 +84,18 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
     check(`bloqueia ${nome}`, b.ok === false && !/sincronizado|tudo certo/.test(b.texto), b.texto)
   }
 
+  const real = path.join(__dirname, '..', '..')
+  fs.writeFileSync(path.join(tmp, 'status.ps1'), `. '${path.join(real, 'lib-paths.ps1').replace(/'/g, "''")}'\nWrite-Host "cora$([char]0xE7)$([char]0xE3)o"\n`)
+  const acento = await capy.executar('status', [])
+  check('acento chega inteiro no painel', acento.ok && acento.texto === 'coração', acento.texto)
+  fs.copyFileSync(path.join(real, 'permissions.ps1'), path.join(tmp, 'permissions.ps1'))
+  fs.appendFileSync(path.join(tmp, 'permissions.ps1'), '\nWrite-Host "cora$([char]0xE7)$([char]0xE3)o"\n')
+  const casa = process.env.USERPROFILE
+  process.env.USERPROFILE = tmp
+  const perm = await capy.executar('permissions', ['status'])
+  process.env.USERPROFILE = casa
+  check('acento chega inteiro tambem no permissions', /coração$/.test(perm.texto), perm.texto.slice(-60))
+
   const livre = await capy.executar('skills', ['list'])
   check('skills list passa e sai no formato de lista', livre.ok && /capybara-teste/.test(livre.texto), livre.texto)
   check('a primeira linha chega com o recuo, senao a primeira skill some da lista', livre.texto === '  capybara-teste   descricao', JSON.stringify(livre.texto))

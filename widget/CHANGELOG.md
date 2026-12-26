@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: acentos no painel de comandos
+
+- A saída aparecia com letras quebradas, como em "configura��o". Agora chega
+  inteira.
+
 ### Corrigido: o atalho com OneDrive
 
 - Com o Windows em português e a área de trabalho no OneDrive, o atalho ia para uma

@@ -1,6 +1,9 @@
 # lib-paths.ps1 - Helpers compartilhados pelos scripts.
 # Dot-source pra usar: . "$PSScriptRoot\lib-paths.ps1"
 
+# O painel do widget le a saida como UTF-8
+if ($env:CAPYBARA_PAINEL) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} }
+
 function Convert-NomeCodificado([string]$texto) {
     return ($texto -creplace '[^A-Za-z0-9]', '-')
 }
