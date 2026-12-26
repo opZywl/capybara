@@ -333,6 +333,7 @@ Os principais:
 - `test-update.ps1`, `test-update.sh` - baixar a versao nova sem perder nem travar o que a pessoa mudou na pasta
 - `test-sync-dois-pcs.ps1`, `test-sync-dois-pcs.sh` - PC formatado, dois PCs, commit que falhou e repositorio vazio: so some da copia o que foi apagado de proposito
 - `test-dois-pcs-conteudo.ps1`, `test-dois-pcs-conteudo.sh` - cada PC envia so o que mudou nele, e recebe o que mudou no outro
+- `test-dois-pcs-casos.ps1`, `test-dois-pcs-casos.sh` - anotacao que nao subiu, conversa que cresceu, pasta esvaziada, memoria em subpasta e `git add` que falha
 - `test-nomes-iguais.ps1`, `test-nomes-iguais.sh` - pastas com o mesmo nome nao misturam memoria, nem no mesmo PC nem entre dois
 - `test-permissions.ps1`, `test-permissions.sh` - `permissions` muda so o modo de aprovacao, e deixa em paz o arquivo que nao consegue ler
 - `test-hooks.ps1`, `test-hooks.sh` - os comandos dos hooks rodam como o Claude Code chama, e a skill chega no campo certo
@@ -345,7 +346,7 @@ Os principais:
 - `test-skills.ps1` - valida manifests, vendor e `skills/capybara-*`
 - `test-doctor.ps1` - roda diagnostico ponta a ponta em modo CI
 
-Nenhum teste toca no `capybara-memory` de verdade. A parte bash (`tests/run-all.sh`) roda no GitHub Actions a cada push/PR; a parte PowerShell, so na sua maquina.
+Nenhum teste toca no `capybara-memory` de verdade. A parte bash (`tests/run-all.sh`) e a PowerShell rodam no GitHub Actions a cada push/PR. La a PowerShell vai dividida em quatro; pra rodar so uma parte aqui: `tests\run-all.cmd -Parte 2/4`.
 
 ## GitHub Actions
 
@@ -355,6 +356,7 @@ Nenhum teste toca no `capybara-memory` de verdade. A parte bash (`tests/run-all.
 3. Secret scan (mesma logica do pre-commit, escaneia TODOS arquivos do repo)
 4. Shellcheck nos scripts shell
 5. Test suite bash
+6. Test suite PowerShell, no Windows
 
 Falha o CI se algo critico quebrar (memoria no repo, manifest invalido, secret detectado, etc.).
 
