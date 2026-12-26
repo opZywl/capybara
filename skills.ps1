@@ -59,7 +59,9 @@ function Get-FrontmatterDescription($skillFile) {
 
 function Read-JsonFile($path) {
     if (-not (Test-Path $path)) { return [PSCustomObject]@{} }
-    return Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $texto = "$(Get-Content $path -Raw -Encoding UTF8)"
+    if (-not $texto.Trim()) { return [PSCustomObject]@{} }
+    return $texto | ConvertFrom-Json
 }
 
 function Save-JsonFile($path, $obj) {

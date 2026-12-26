@@ -83,6 +83,9 @@ check "PC novo: baixa, restaura e nao apaga nada do GitHub (ec $EC)" test "$(cat
 printf '{ quebrado' > "$SETTINGS"
 roda_script install-hook.sh
 check "settings.json quebrado: install-hook para sem mexer nele (ec $EC)" test "$EC" -ne 0 -a "$(cat "$SETTINGS")" = "{ quebrado"
+: > "$SETTINGS"
+roda_script install-hook.sh
+check "settings.json vazio: install-hook grava o hook (ec $EC)" test "$EC $(grep -c 'sync.sh' "$SETTINGS")" = "0 1"
 for ruim in '{ quebrado' ''; do
     printf '%s' "$ruim" > "$RAIZ/sources.json"
     roda

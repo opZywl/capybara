@@ -6,6 +6,13 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: comandos que paravam no meio
+
+- `status.cmd` e `doctor.cmd` em uma pasta baixada como ZIP agora vão até o fim e
+  avisam que ela não recebe versão nova.
+- `settings.json` vazio não impede mais de instalar as skills e o hook.
+- `renew.cmd` não para mais quando o `cswap` ou o `claude` escrevem um aviso.
+
 ### Corrigido: a sessão de quem usa muitas horas seguidas
 
 - Depois de mais de 12 horas sem uma pausa de 5, os tokens da sessão e a hora do

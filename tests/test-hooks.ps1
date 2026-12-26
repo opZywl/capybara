@@ -121,6 +121,9 @@ try {
     $null = Invoke-SyncSandbox $sbx -Script 'install-hook.ps1'
     $r = Invoke-SyncSandbox $sbx -Script 'uninstall-hook.ps1'
     Check 'uninstall-hook: sozinho no grupo, sai o grupo inteiro' (@(Get-Ganchos 'SessionEnd').Count -eq 0)
+    [IO.File]::WriteAllText($settings, '')
+    $r = Invoke-SyncSandbox $sbx @('install') -Script 'skills.ps1'
+    Check "skills install com settings.json vazio (ec $($r.Ec): $($r.Saida))" ($r.Ec -eq 0 -and @(Get-Ganchos 'SessionStart').Count -eq 1)
 } catch {
     Check "excecao: $_ $($_.ScriptStackTrace)" $false
 } finally {

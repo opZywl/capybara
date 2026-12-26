@@ -34,6 +34,12 @@ function Add-Error($msg) {
     Write-Host "ERRO  $msg" -ForegroundColor Red
 }
 
+function Invoke-GitAqui {
+    $ErrorActionPreference = 'Continue'
+    Push-Location $repoRoot
+    try { & git @args 2>$null } finally { Pop-Location }
+}
+
 function Test-RequiredFile($path) {
     $full = Join-Path $repoRoot $path
     if (Test-Path $full) { Add-Ok "$path presente" } else { Add-Error "$path ausente" }
@@ -116,11 +122,7 @@ function Test-HooksIsolation {
 }
 
 function Test-GitignoreHygiene {
-    Push-Location $repoRoot
-    try {
-        $tracked = @(& git ls-files 2>$null)
-    } finally { Pop-Location }
-
+    $tracked = @(Invoke-GitAqui ls-files)
     if ($LASTEXITCODE -ne 0) {
         Add-Warn 'nao foi possivel auditar arquivos rastreados pelo git'
         return
@@ -166,8 +168,7 @@ function Test-GitignoreHygiene {
 }
 
 function Test-SemMemorias {
-    Push-Location $repoRoot
-    try { $achados = @(& git ls-files -- 'backups' 'memory' '*/memory/*' '*.jsonl' 2>$null) } finally { Pop-Location }
+    $achados = @(Invoke-GitAqui ls-files '--' 'backups' 'memory' '*/memory/*' '*.jsonl')
     if ($achados.Count -gt 0) { Add-Error "memoria rastreada neste repo (o lugar dela e o capybara-memory): $($achados[0..([Math]::Min($achados.Count - 1, 4))] -join ', ')" }
     else { Add-Ok 'nenhuma memoria rastreada neste repo' }
 }
@@ -284,12 +285,10 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
 if (-not $ci) { Test-UserInstall }
 
 if (-not $skipGitClean) {
-    Push-Location $repoRoot
-    try {
-        $dirty = & git status --porcelain 2>$null
-        if ($dirty) { Add-Warn 'working tree tem mudancas pendentes' }
-        else { Add-Ok 'working tree limpo' }
-    } finally { Pop-Location }
+    $dirty = Invoke-GitAqui status --porcelain
+    if ($LASTEXITCODE -ne 0) { Add-Warn 'esta pasta nao veio do git clone, entao nao recebe versao nova' }
+    elseif ($dirty) { Add-Warn 'working tree tem mudancas pendentes' }
+    else { Add-Ok 'working tree limpo' }
 }
 
 Write-Host ""

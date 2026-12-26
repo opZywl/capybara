@@ -121,6 +121,7 @@ foreach ($v in 'CLAUDE_CONFIG_DIR', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')
 }
 
 function Le-Contas {
+    $ErrorActionPreference = 'Continue'
     $raw = & cswap list --json 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $raw) { return $null }
     try { return ($raw | ConvertFrom-Json) } catch { return $null }
@@ -246,8 +247,10 @@ foreach ($c in $alvos) {
     # A saida e capturada de proposito: quando falha, o motivo real (org sem
     # acesso, login vencido, quota estourada) so aparece aqui.
     # `claude` direto no login vivo. NUNCA `cswap run` - ver o AVISO no topo.
-    $saida = (& claude -p "ok" --model $Model 2>&1 | Out-String)
+    $ErrorActionPreference = 'Continue'
+    $saida = (& claude -p "ok" --model $Model 2>&1 | ForEach-Object { "$_" } | Out-String)
     $ok = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = 'Stop'
     $seg = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
 
     $motivo = ''

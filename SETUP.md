@@ -340,6 +340,7 @@ Os principais:
 - `test-memoria.ps1`, `test-memoria-pc-novo.ps1`, `test-memoria-sh.sh` - desligado nao copia, nao commita, nao envia e nao restaura; religar manda o que mudou; PC novo restaura antes do primeiro envio
 - `test-sync-dry-run.ps1` - `sync --dry-run` e `--check-only` nao mexem em nenhum dos dois repos
 - `test-sync-lock.ps1`, `test-sync-dir.ps1`, `test-sync-conflito.ps1`, `test-sync-sh.sh` - o sync de verdade, em repositorios de mentira
+- `test-sem-parar.ps1` - pasta sem Git, `settings.json` vazio e programa que escreve um aviso nao param o script no meio
 - `test-renew.sh` - o `renew.sh` le a rotacao na mesma pasta que o `cswap` usa em cada sistema
 - `test-sintaxe.ps1` - todo `.ps1` abre no PowerShell 5.1
 - `test-encoding.ps1` - encoder/decoder + Get-FrontmatterField + Read-SourcesConfig

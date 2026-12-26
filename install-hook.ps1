@@ -39,7 +39,8 @@ if (Test-Path $settingsPath) {
     Copy-Item $settingsPath $backup -Force
     Write-Host "Backup do settings.json em: $backup"
     try {
-        $settings = Get-Content $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $texto = "$(Get-Content $settingsPath -Raw -Encoding UTF8)"
+        $settings = if ($texto.Trim()) { $texto | ConvertFrom-Json } else { [PSCustomObject]@{} }
     } catch {
         Write-Host "ERRO: $settingsPath nao eh JSON valido. Conserta antes de rodar." -ForegroundColor Red
         exit 1

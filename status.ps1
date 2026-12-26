@@ -39,6 +39,7 @@ if (-not $bloqueio) {
 
 Write-Host "--- Git ---" -ForegroundColor Yellow
 Push-Location $repoRoot
+$ErrorActionPreference = 'Continue'
 try {
     $branch = git rev-parse --abbrev-ref HEAD 2>$null
     $statusOut = git status -sb 2>$null
@@ -47,13 +48,15 @@ try {
     Write-Host "  Status: $($statusOut -split "`n" | Select-Object -First 1)"
     Write-Host "  Ultimo sync: $(if ($lastSync) { $lastSync } else { '(nenhum ainda)' })"
     $dirty = git status --porcelain 2>$null
-    if ($dirty) {
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  Esta pasta nao veio do git clone, entao nao recebe versao nova." -ForegroundColor Yellow
+    } elseif ($dirty) {
         Write-Host "  Dirty files:" -ForegroundColor Red
         $dirty -split "`n" | Select-Object -First 10 | ForEach-Object { Write-Host "    $_" }
     } else {
         Write-Host "  Working tree limpo." -ForegroundColor Green
     }
-} finally { Pop-Location }
+} finally { $ErrorActionPreference = 'Stop'; Pop-Location }
 
 Write-Host ""
 Write-Host "--- Hook SessionEnd ---" -ForegroundColor Yellow

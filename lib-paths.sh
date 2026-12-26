@@ -156,7 +156,8 @@ import json, re, sys
 caminho, comando = sys.argv[1], sys.argv[2]
 try:
     with open(caminho, encoding='utf-8-sig') as f:
-        d = json.load(f)
+        texto = f.read()
+    d = json.loads(texto) if texto.strip() else {}
 except ValueError as e:
     sys.exit(f'ERRO: {caminho} nao eh JSON valido, nada foi mudado ({e})')
 
