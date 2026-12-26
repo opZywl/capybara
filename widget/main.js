@@ -460,6 +460,19 @@ async function rotaciona(...args) {
   if (data.reason === 'already-active' && !args.length) return rotaciona('--strategy', 'next-available')
   return fail(semContaEmUso() || SEM_TROCA[data.reason] || data.message)
 }
+const TRANQUILA = 'nada a fazer, a conta ativa está tranquila'
+const SEM_LEITURA = 'nada foi trocado: não deu para ler o uso das contas agora'
+const SEM_ACAO = {
+  'below-threshold': TRANQUILA,
+  'already-consuming-soonest': TRANQUILA,
+  'already-consuming-priority': TRANQUILA,
+  cooldown: 'nada foi trocado: a última troca foi há pouco, e ainda corre a espera mínima entre trocas',
+  'active-usage-unknown': SEM_LEITURA,
+  'active-idle': 'nada foi trocado: o Claude Code está parado, e o uso volta a ser lido na sua próxima mensagem',
+  'stale-usage': SEM_LEITURA,
+  'reset-unknown': SEM_LEITURA,
+  'active-api-key': 'a conta em uso é de API key, que não tem limite para acompanhar',
+}
 const SO_COM_CONTA_EM_USO = new Set(['auto-once', 'auto-dry', 'renew-all', 'renew-force', 'renew-dry', 'renew-sync'])
 
 const AUTO_RECENTE_MS = 5000
@@ -488,6 +501,13 @@ async function swapAction(action, payload = {}) {
   const id = String(payload.id != null ? payload.id : '')
   const falta = SO_COM_CONTA_EM_USO.has(action) && semContaEmUso()
   if (falta) return fail(falta)
+  if (payload.dono) {
+    const { accounts } = swap.readAccounts() || {}
+    const conta = (accounts || []).find((c) => String(c.number) === id)
+    if (!conta || conta.email !== payload.dono || (conta.orgUuid || null) !== (payload.donoOrg || null)) {
+      return fail('a lista de contas mudou; confira e tente de novo')
+    }
+  }
   switch (action) {
     case 'state':
       return { ok: true, state: await swapState() }
@@ -501,19 +521,16 @@ async function swapAction(action, payload = {}) {
         if (Date.now() - ultimaSubida < 45000) return { ok: true, message: 'auto acabou de subir' }
         const s = await swap.readSettings()
         const get = (k, d) => (s && s.values[k] ? s.values[k].value : d)
-  if (payload.dono) {
-    const { accounts } = swap.readAccounts() || {}
-    const conta = (accounts || []).find((c) => String(c.number) === id)
-    if (!conta || conta.email !== payload.dono || (conta.orgUuid || null) !== (payload.donoOrg || null)) {
-      return fail('a lista de contas mudou; confira e tente de novo')
-    }
-  }
         ultimaSubida = Date.now()
         const started = swap.startAuto({
           threshold: get('autoswitch.threshold', 90),
           strategy: get('autoswitch.strategy', 'best'),
           interval: get('autoswitch.intervalSeconds', 60),
         })
+        if (!started.pid) {
+          ultimaSubida = 0
+          return fail('a troca automática não subiu: o gerenciador de contas não foi encontrado')
+        }
         return { ok: true, message: `auto ligado (pid ${started.pid})` }
       })
     case 'auto-stop':
@@ -533,7 +550,7 @@ async function swapAction(action, payload = {}) {
       swap.invalidateAuto()
       const recado = {
         0: action === 'auto-dry' ? 'simulacao: trocaria de conta agora' : 'trocou de conta',
-        2: 'nada a fazer, a conta ativa esta tranquila',
+        2: SEM_ACAO[(/no switch: ([a-z-]+)/.exec(r.stdout) || [])[1]] || 'nada foi trocado agora',
         3: 'queria trocar mas nao ha conta disponivel',
       }
       if (r.code === 1 || r.code === -1) {
@@ -708,7 +725,10 @@ async function swapAction(action, payload = {}) {
         if (!IDENT.test(id)) return fail('conta invalida')
         args.push('--account', id)
       }
-      return done(`exportado para ${r.filePath}`, await swap.run(args))
+      const e = await swap.run(args)
+      const fora = [...e.stderr.matchAll(/^Skipping Account-(\d+)/gm)].map((m) => comNome(m[1]))
+      if (e.ok && fora.length) return fail(`exportado para ${r.filePath}, mas sem ${fora.join(', ')}: falta o login guardado. Entre com ela no Claude Code, adicione de novo e exporte outra vez`)
+      return done(`exportado para ${r.filePath}`, e)
     }
     case 'import': {
       const r = await dialog.showOpenDialog(win, {
@@ -864,6 +884,7 @@ ipcMain.handle('swap-action', async (_e, action, payload) => {
   try {
     const r = await swapAction(action, payload || {})
     if (action !== 'state') registra(`contas: ${action} — ${r.message || (r.ok ? 'ok' : 'falhou')}`, r.ok ? 'INFO' : 'WARNING')
+    if (action !== 'state') agendaTick(0)
     if (r.ok && action !== 'state') r.state = await swapState(true)
     return r
   } catch (err) {
@@ -884,7 +905,6 @@ ipcMain.on('save-config', (_e, patch) => {
     fs.mkdirSync(path.dirname(EXTERNAL_CONFIG), { recursive: true })
     fs.writeFileSync(EXTERNAL_CONFIG, JSON.stringify(obj, null, 2))
   } catch {}
-    if (action !== 'state') agendaTick(0)
   config = loadConfig()
   armed.clear()
   if (win && !win.isDestroyed()) win.webContents.send('config', config)
@@ -1096,6 +1116,7 @@ function garanteAutoSwitch() {
 
 const INCERTOS_ANTES_DE_ARRISCAR = 5
 let incertosSeguidos = 0
+let anotouSemCswap = false
 async function sobeAutoSeFaltar() {
   if (config.autoSwitchOnStart === false || config.cswap === false) return false
   if (!swap.temContas()) return false
@@ -1119,7 +1140,14 @@ async function sobeAutoSeFaltar() {
       strategy: valor('autoswitch.strategy', 'best'),
       interval: valor('autoswitch.intervalSeconds', 60),
     })
-    anota('AUTO', `troca automatica subiu (pid ${r && r.pid}) · ${(r && r.args ? r.args : []).join(' ')}`)
+    if (!r || !r.pid) {
+      ultimaSubida = 0
+      if (!anotouSemCswap) anota('AUTO', 'a troca automatica nao subiu: cswap nao encontrado')
+      anotouSemCswap = true
+      return false
+    }
+    anotouSemCswap = false
+    anota('AUTO', `troca automatica subiu (pid ${r.pid}) · ${(r.args || []).join(' ')}`)
     return true
   } catch (e) {
     anota('AUTO', `nao deu pra subir a troca automatica: ${e && e.message}`)

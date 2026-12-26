@@ -12,6 +12,7 @@ let pastaDados = null
 
 const chamadas = []
 let ultimoAuto = null
+let pidFake = 4242
 const mexidos = []
 const AUTO_PARADO = { running: false, incerto: false, pid: null, threshold: null, strategy: null, mine: false }
 let autoFake = { ...AUTO_PARADO }
@@ -49,7 +50,7 @@ const swapFake = {
   invalidateAuto: () => {},
   startAuto: (o) => {
     ultimoAuto = o
-    return { pid: 4242, args: ['auto', '--threshold', String(o.threshold), '--strategy', o.strategy] }
+    return { pid: pidFake, args: ['auto', '--threshold', String(o.threshold), '--strategy', o.strategy] }
   },
   stopAuto: async () => 1,
   refresh: () => {},
@@ -330,6 +331,17 @@ async function recusa(nome, acao, payload) {
     JSON.stringify(electronFake.__openFilters),
   )
 
+  await esperado('com o dono certo, age', 'remove', { id: 2, dono: 'contato@lucas-lima.dev', donoOrg: null }, ['remove', '2'])
+  for (const acao of ['remove', 'switch', 'disable']) {
+    await recusa(`${acao}: o slot mudou de dono depois que a tela foi desenhada`, acao, { id: 1, dono: 'contato@lucas-lima.dev', donoOrg: null })
+  }
+  const parou = (motivo) => ({ ok: false, code: 2, stdout: `10:00:00  Account-1: 5h 98% used\n10:00:00  no switch: ${motivo}\n`, stderr: '' })
+  await diz('checar agora com folga', 'auto-once', {}, parou('below-threshold (5h 10% < 90%)'), true, /tranquila/)
+  await diz('checar agora dentro da espera nao diz que esta tranquila', 'auto-once', {}, parou('cooldown'), true, /^nada foi trocado.*espera/)
+  await diz('checar agora sem leitura de uso', 'auto-dry', {}, parou('active-usage-unknown (1/3 before failover)'), true, /não deu para ler o uso/)
+  await diz('motivo novo do cswap nao vira tranquila', 'auto-once', {}, parou('motivo-novo'), true, /^nada foi trocado agora$/)
+  await diz('exportar tudo com conta sem login guardado diz qual ficou de fora', 'export', {}, { stderr: 'Skipping Account-2 (contato@lucas-lima.dev): no stored credentials/config\nExported 1 account(s) to x' }, false, /mas sem 2 \(contato\)/)
+
   await esperado('mapear pasta', 'map', { id: 2 }, ['map', '2', 'C:\\tmp\\contas.capybara'])
   await esperado('desmapear', 'unmap', { dir: 'C:\\projeto' }, ['unmap', 'C:\\projeto'])
 
@@ -345,6 +357,10 @@ async function recusa(nome, acao, payload) {
   )
   const par = await argv('auto-stop', {})
   check('parar auto usa stopAuto', par.r.ok && par.args.length === 0)
+  pidFake = null
+  const semCswap = await argv('auto-start', {})
+  check('auto que nao subiu nao vira "auto ligado"', semCswap.r.ok === false && /não subiu/.test(semCswap.r.message), semCswap.r.message)
+  pidFake = 4242
 
   autoFake = { ...AUTO_PARADO, running: true, pid: 777 }
   ultimoAuto = null

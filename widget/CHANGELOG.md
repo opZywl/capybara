@@ -16,6 +16,31 @@ que vale é o commit.
 - Projeto que recomeçou do zero no servidor não é mais mexido.
 - Um segundo remoto fora do ar não impede mais de atualizar.
 
+### Corrigido: o menu da conta logo depois de mudar de slot
+
+- Por alguns segundos a tela ficava com a numeração antiga, e **remover** podia
+  apagar o login de outra conta. Agora ela atualiza na hora, e um pedido feito
+  com a lista velha é recusado.
+
+### Corrigido: importar com "Sobrescrever contas que já existem"
+
+- Conta que você tinha tirado da rotação voltava para ela, e o limite e a
+  prioridade sumiam. Agora do arquivo só vêm o login e o apelido.
+
+### Corrigido: Salvar do auto-switch gravava valores que não eram os seus
+
+- Aberto logo que o widget iniciava, o painel mostrava os valores de fábrica, e
+  salvar gravava eles por cima dos seus. Depois do ↺, o valor antigo voltava.
+
+### Corrigido: Checar agora, Simular, Exportar e Ativar auto-switch
+
+- **Checar agora** e **Simular** diziam que a conta estava tranquila mesmo durante
+  a espera entre trocas ou sem leitura de uso. Agora dizem o motivo.
+- **Exportar todas as contas** avisa quando alguma ficou de fora por não ter login
+  guardado.
+- Sem o gerenciador de contas instalado, o widget dizia que a troca automática
+  tinha sido ligada, sem nada rodando.
+
 ### Corrigido: Verificar dizia "tudo em dia" sem internet
 
 - Agora ele diz quais projetos não responderam, e eles ficam no grupo **sem

@@ -851,6 +851,9 @@ function startAuto({ threshold, strategy, interval } = {}) {
     stdio: ['ignore', saida, saida],
     windowsHide: true,
   })
+  if (typeof saida === 'number') fs.closeSync(saida)
+  child.on('error', () => {})
+  if (!child.pid) return { pid: null, args }
   child.unref()
   filhoAuto = child
   try {

@@ -18,6 +18,7 @@ const pidsVivos = new Set()
 let retornoStop = 1
 let limpezasLog = 0
 const subidas = []
+let semPrograma = false
 const swapFake = semRuido({
   temContas: () => true,
   readAccounts: () => null,
@@ -25,6 +26,7 @@ const swapFake = semRuido({
   detectAuto: () => new Promise((r) => setTimeout(() => r({ ...estadoAuto }), demoraMs)),
   readSettings: async () => ({ values: {} }),
   startAuto: (o) => {
+    if (semPrograma) return { pid: null, args: ['auto'] }
     subidas.push(o)
     return { pid: 4242 + subidas.length, args: ['auto'] }
   },
@@ -147,6 +149,17 @@ const garante = () => main.garanteAutoSwitch()
   const [botao2] = await Promise.all([acao({}, 'auto-start', {}), garante()])
   check('vigia chegando depois do botao tambem nao duplica', subidas.length === 4, `${subidas.length} subida(s)`)
   check('botao sozinho sobe normal', botao2 && botao2.ok === true && /ligado/.test(botao2.message || ''), botao2 && botao2.message)
+
+  await acao({}, 'auto-stop', {})
+  semPrograma = true
+  const anotacoes = () => (fs.readFileSync(path.join(tmp, 'capybara', 'erros.log'), 'utf8').match(/nao subiu/g) || []).length
+  const semNada = [await garante(), await garante(), await garante()]
+  check('sem o gerenciador, o vigia nao diz que subiu', semNada.every((x) => x === false), JSON.stringify(semNada))
+  check('e anota isso uma vez so, nao a cada minuto', anotacoes() === 1, `${anotacoes()} anotacoes`)
+  const botao3 = await acao({}, 'auto-start', {})
+  check('o botao tambem diz que nao subiu', botao3 && botao3.ok === false && /não foi encontrado/.test(botao3.message), botao3 && botao3.message)
+  semPrograma = false
+  check('instalado o gerenciador, o vigia sobe sozinho', (await garante()) === true && subidas.length === 5, `${subidas.length} subida(s)`)
 
   retornoStop = -1
   const naoParou = await acao({}, 'auto-stop', {})
