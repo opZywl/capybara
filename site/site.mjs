@@ -14,12 +14,12 @@ idioma.addEventListener('click', () => {
 })
 
 const pausa = acha('#pausa')
-const parada = acha('.demo source')
+const paradas = document.querySelectorAll('.demo .parada')
 let parado = calmo.matches || Boolean(navigator.connection?.saveData)
 function mostra() {
   raiz.classList.toggle('parado', parado)
   raiz.classList.toggle('tocando', !parado)
-  parada.media = parado ? 'all' : 'not all'
+  for (const fonte of paradas) fonte.media = parado ? fonte.dataset.tela : 'not all'
   pausa.setAttribute('aria-label', parado ? pausa.dataset.tocar : pausa.dataset.pausar)
 }
 pausa.hidden = false

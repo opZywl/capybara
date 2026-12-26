@@ -6,7 +6,7 @@ import { idiomas, url } from './textos.mjs'
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const saida = join(raiz, 'build', 'site')
 const copias = {
-  site: ['site.css', 'site.mjs', 'jersey.woff2', 'jersey-OFL.txt', 'demo-parada.webp', 'demo-parada.pt-BR.webp', 'social.png'],
+  site: ['site.css', 'site.mjs', 'jersey.woff2', 'jersey-OFL.txt', 'demo-parada.webp', 'demo-parada.pt-BR.webp', 'demo-cel.webp', 'demo-cel.pt-BR.webp', 'demo-cel-parada.webp', 'demo-cel-parada.pt-BR.webp', 'social.png'],
   'docs/assets': ['icon.svg', 'demo.webp', 'demo.pt-BR.webp', 'accounts.webp', 'repositories.webp', 'compact.webp']
 }
 

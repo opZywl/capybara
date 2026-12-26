@@ -23,6 +23,7 @@
 <link rel="icon" href="{{base}}icon.svg" type="image/svg+xml">
 <link rel="preload" href="{{base}}jersey.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{base}}site.css">
+<style>.demo{background-image:url({{base}}{{demoParada}})}@media(max-width:32em){.demo{background-image:url({{base}}{{demoCelParada}})}}</style>
 <script>
 try {
   const ingles = document.documentElement.lang === 'en'
@@ -61,9 +62,11 @@ try {
       </div>
       <div class="tela">
         <div class="capivara">{{desenho:trocar}}<p class="legenda">{{oculos}}</p></div>
-        <div class="demo" style="background-image:url({{base}}{{demoParada}})">
+        <div class="demo">
           <picture>
-            <source media="(prefers-reduced-motion: reduce)" srcset="{{base}}{{demoParada}}">
+            <source class="parada" media="(max-width:32em) and (prefers-reduced-motion:reduce)" data-tela="(max-width:32em)" srcset="{{base}}{{demoCelParada}}" width="780" height="1040">
+            <source class="parada" media="(prefers-reduced-motion:reduce)" data-tela="all" srcset="{{base}}{{demoParada}}" width="1280" height="800">
+            <source media="(max-width:32em)" srcset="{{base}}{{demoCel}}" width="780" height="1040">
             <img src="{{base}}{{demo}}" alt="{{demoAlt}}" width="1280" height="800" loading="lazy" decoding="async" fetchpriority="low">
           </picture>
           <button id="pausa" type="button" aria-label="{{pausar}}" data-tocar="{{tocar}}" data-pausar="{{pausar}}" hidden></button>

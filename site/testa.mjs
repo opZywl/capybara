@@ -137,10 +137,10 @@ for (const [idioma, textos] of Object.entries(idiomas)) {
     return Object.values(atributos).filter((valor) => /(^|[\s(])(https?:)?\/\//.test(valor) && !(['link', 'meta'].includes(tag) && valor.startsWith(url)))
   }))
 
-  nenhum(`${idioma}: imagens com texto e na proporcao certa`, de('img').filter((t) => {
-    const imagem = posix.join(textos.pasta, t.src)
-    return !t.alt || !publicados.has(imagem) || tamanho(dentro(imagem)).join() !== [t.width, t.height].join()
-  }).map((t) => t.src))
+  nenhum(`${idioma}: imagens com texto e na proporcao certa`, [...de('img'), ...de('source')].filter((t) => {
+    const imagem = posix.join(textos.pasta, t.src ?? t.srcset)
+    return (t.tag === 'img' && !t.alt) || !publicados.has(imagem) || tamanho(dentro(imagem)).join() !== [t.width, t.height].join()
+  }).map((t) => t.src ?? t.srcset))
 
   const link = (rel, hreflang) => de('link').find((t) => t.rel === rel && t.hreflang === hreflang)?.href
   const meta = (nome) => de('meta').find((t) => [t.name, t.property].includes(nome))?.content
@@ -154,7 +154,7 @@ for (const [idioma, textos] of Object.entries(idiomas)) {
   check(`${idioma}: o ${guias[idioma]} leva para o site`, guia.includes(`href="${url}${textos.pasta}"`), url + textos.pasta)
 
   const sufixo = idioma === 'en' ? '' : `.${idioma}`
-  nenhum(`${idioma}: a demonstracao esta no idioma da pagina`, internos.map((alvo) => posix.basename(alvo)).filter((nome) => nome.startsWith('demo') && ![`demo${sufixo}.webp`, `demo-parada${sufixo}.webp`].includes(nome)))
+  nenhum(`${idioma}: a demonstracao esta no idioma da pagina`, internos.map((alvo) => posix.basename(alvo)).filter((nome) => nome.startsWith('demo') && !['demo', 'demo-parada', 'demo-cel', 'demo-cel-parada'].some((parte) => nome === `${parte}${sufixo}.webp`)))
   const saidas = de('a').map((t) => t.href).filter((alvo) => /^https?:/.test(alvo))
   nenhum(`${idioma}: links do GitHub ficam neste repositorio e neste idioma`, saidas.filter((alvo) => alvo.startsWith('https://github.com/')).filter((alvo) => {
     const doRepositorio = alvo === repositorio || ['/', '#'].includes(alvo.replace(repositorio, '')[0])

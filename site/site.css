@@ -85,6 +85,7 @@ nav a:hover{text-decoration:underline;text-decoration-thickness:2px}
 .parado #pausa{background:conic-gradient(currentColor 0 0) 14px 12px/5px 20px no-repeat,conic-gradient(currentColor 0 0) 19px 15px/5px 14px no-repeat,conic-gradient(currentColor 0 0) 24px 18px/5px 8px no-repeat}
 .parado #pausa:hover{background-color:#e58d70}
 #pausa:focus-visible{outline-color:var(--tinta);outline-offset:-3px}
+@media(max-width:32em){#pausa{left:auto;right:calc(5.1% - 14px);top:calc(4.1% - 22px)}}
 .chao{background:var(--terra);color:var(--tinta);font-size:.9375rem;line-height:1.5}
 .chao p{padding:16px var(--beira) 26px}
 .chao .moita{display:none}
