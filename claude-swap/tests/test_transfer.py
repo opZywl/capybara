@@ -376,6 +376,21 @@ class TestConflictPolicy:
         assert seq["accounts"]["1"]["email"] == "bob@example.com"
         assert seq["accounts"]["3"]["email"] == "alice@example.com"
 
+    def test_force_overwrite_keeps_the_users_account_settings(self, temp_home: Path):
+        s = _linux_switcher(temp_home)
+        _seed_account(s, 1, "alice@example.com", "org-a", "Org A")
+        out = temp_home / "alice.cswap"
+        export_accounts(s, str(out))
+        data = s._get_sequence_data()
+        kept = {"alias": "ali", "disabled": True, "threshold": 60, "priority": 3}
+        data["accounts"]["1"].update(kept)
+        s._write_json(s.sequence_file, data)
+
+        import_accounts(s, str(out), force=True)
+
+        record = s._get_sequence_data()["accounts"]["1"]
+        assert {k: record.get(k) for k in kept} == kept
+
     def test_import_over_live_login_hints_force_activation(
         self, temp_home: Path, capsys
     ):

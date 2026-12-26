@@ -579,6 +579,7 @@ def import_accounts(
             "organizationUuid": entry["org_uuid"],
             "organizationName": entry["org_name"],
             "added": entry["added"],
+            **switcher._carried_settings(data["accounts"].get(target_num)),
         }
         if entry["kind"] == "api_key":
             new_record["kind"] = "api_key"
