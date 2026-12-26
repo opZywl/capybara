@@ -809,7 +809,7 @@ function renderAccounts(d) {
       modelos
     const cabecalho = item.querySelector('.acs-row')
     cabecalho.title = a.active ? 'conta em uso' : `usar ${name} agora`
-    cabecalho.addEventListener('click', () => swapCall('switch', { id: a.number }))
+    cabecalho.addEventListener('click', () => swapCall('switch', daConta(a)))
     item.addEventListener('contextmenu', (e) => {
       e.preventDefault()
       openCtx(a, e.clientX, e.clientY)
@@ -1175,6 +1175,7 @@ function swapLog(msg, bad) {
   n.classList.toggle('bad', !!bad)
   fitSize()
 }
+const daConta = (a, resto) => ({ id: a.number, dono: a.email, donoOrg: a.orgUuid, ...resto })
 async function swapCall(action, payload) {
   if (swapBusy) {
     swapLog('espere o comando anterior terminar', true)
@@ -1205,17 +1206,23 @@ function cfg(key, fallback) {
   const v = swapState && swapState.settings && swapState.settings.values[key]
   return v && v.value != null ? v.value : fallback
 }
-function fillSwapSettings() {
-  el('sw-threshold').value = Math.round(Number(cfg('autoswitch.threshold', 90)))
-  el('sw-strategy').value = cfg('autoswitch.strategy', 'best')
-  el('sw-reserva').checked = cfg('autoswitch.weeklyReserve', true) === true
-  el('sw-interval').value = Math.round(Number(cfg('autoswitch.intervalSeconds', 60)))
-  el('sw-cooldown').value = Math.round(Number(cfg('autoswitch.cooldownSeconds', 300)))
-  el('sw-hysteresis').value = Math.round(Number(cfg('autoswitch.hysteresisPct', 10)))
-  el('sw-unhealthy').value = Math.round(Number(cfg('autoswitch.unhealthyTicks', 3)))
-  el('sw-model').value = cfg('autoswitch.model', '') || ''
-  el('sw-tema').value = cfg('ui.theme', 'auto') || 'auto'
-  el('sw-apikey').checked = cfg('autoswitch.includeApiKeyAccounts', false) === true
+let ajustesNaTela = {}
+function fillSwapSettings(soMudados = false) {
+  const poe = (id, prop, valor) => {
+    if (soMudados && ajustesNaTela[id] === valor) return
+    ajustesNaTela[id] = valor
+    el(id)[prop] = valor
+  }
+  poe('sw-threshold', 'value', Math.round(Number(cfg('autoswitch.threshold', 90))))
+  poe('sw-strategy', 'value', cfg('autoswitch.strategy', 'best'))
+  poe('sw-reserva', 'checked', cfg('autoswitch.weeklyReserve', true) === true)
+  poe('sw-interval', 'value', Math.round(Number(cfg('autoswitch.intervalSeconds', 60))))
+  poe('sw-cooldown', 'value', Math.round(Number(cfg('autoswitch.cooldownSeconds', 300))))
+  poe('sw-hysteresis', 'value', Math.round(Number(cfg('autoswitch.hysteresisPct', 10))))
+  poe('sw-unhealthy', 'value', Math.round(Number(cfg('autoswitch.unhealthyTicks', 3))))
+  poe('sw-model', 'value', cfg('autoswitch.model', '') || '')
+  poe('sw-tema', 'value', cfg('ui.theme', 'auto') || 'auto')
+  poe('sw-apikey', 'checked', cfg('autoswitch.includeApiKeyAccounts', false) === true)
 }
 const ESTRATEGIA = { best: 'mais folga', 'consume-first': 'reseta antes' }
 const VIEW_TITLES = {
@@ -1261,7 +1268,7 @@ function accountRow(a, cls) {
     seloSaude(a) +
     `<span class="swa-pct">${five} · ${seven}</span>`
   row.title = `${a.email}${a.org ? ` · ${a.org}` : ''}${a.disabled ? ' · fora da rotação' : ''}`
-  row.addEventListener('click', () => swapCall('switch', { id: a.number }))
+  row.addEventListener('click', () => swapCall('switch', daConta(a)))
   row.addEventListener('contextmenu', (e) => {
     e.preventDefault()
     openCtx(a, e.clientX, e.clientY)
@@ -1414,33 +1421,33 @@ function openCtx(a, x, y) {
     b.addEventListener('click', fn)
     items.appendChild(b)
   }
-  if (!a.active) add('usar agora', () => (closeCtx(), swapCall('switch', { id: a.number })))
+  if (!a.active) add('usar agora', () => (closeCtx(), swapCall('switch', daConta(a))))
   add('apelido', () =>
     ctxAsk(`apelido de ${a.email}`, a.alias || '', (v) =>
-      swapCall(v ? 'alias-set' : 'alias-unset', { id: a.number, name: v }),
+      swapCall(v ? 'alias-set' : 'alias-unset', daConta(a, { name: v })),
     ),
   )
   add(a.disabled ? 'voltar pra rotação' : 'tirar da rotação', () =>
-    (closeCtx(), swapCall(a.disabled ? 'enable' : 'disable', { id: a.number })),
+    (closeCtx(), swapCall(a.disabled ? 'enable' : 'disable', daConta(a))),
   )
   add('mover de slot', () =>
-    ctxAsk(`novo slot de ${a.email}`, String(a.number), (v) => swapCall('move', { id: a.number, slot: Number(v) })),
+    ctxAsk(`novo slot de ${a.email}`, String(a.number), (v) => swapCall('move', daConta(a, { slot: Number(v) }))),
   )
   add('trocar de slot com', () =>
     ctxAsk(`trocar o slot de ${a.number} com qual conta?`, '', (v) =>
-      swapCall('slots-swap', { id: a.number, outro: v }),
+      swapCall('slots-swap', daConta(a, { outro: v })),
     ),
   )
-  add('pasta fixa', () => (closeCtx(), swapCall('map', { id: a.number })))
+  add('pasta fixa', () => (closeCtx(), swapCall('map', daConta(a))))
   // levar essa conta pra outro PC: o login vai junto, entao la nao precisa
   // logar de novo
-  add('exportar esta conta', () => (closeCtx(), swapCall('export', { id: a.number, completo: true })))
+  add('exportar esta conta', () => (closeCtx(), swapCall('export', daConta(a, { completo: true }))))
   add(
     'remover',
     () =>
       ctxAsk(`digite REMOVER para apagar ${a.email}`, '', (v) => {
         if (v.toUpperCase() !== 'REMOVER') return swapLog('remoção cancelada', false)
-        swapCall('remove', { id: a.number })
+        swapCall('remove', daConta(a))
       }),
     true,
   )
@@ -1542,7 +1549,8 @@ function applySwapState(s) {
   el('set-swap-state').textContent = !s.present ? 'não instalado' : vazio && !auto.running ? 'nenhuma conta' : detail
   el('sw-fora').hidden = !(auto.running && (!auto.mine || !auto.saidaAoVivo))
   el('sw-auto-x').textContent = `${Math.round(Number(cfg('autoswitch.threshold', 90)))}% ›`
-  if (!document.body.classList.contains('swap-open') && painelGuardado !== 'swap-open') fillSwapSettings()
+  const aberto = document.body.classList.contains('swap-open') || painelGuardado === 'swap-open'
+  if (!aberto || s.settings) fillSwapSettings(aberto)
   el('sw-versao').textContent = s.versao ? `${s.versao} ›` : '›'
   el('sw-versao-txt').textContent = s.versao || '—'
   renderSwapAccounts()
@@ -2198,6 +2206,7 @@ el('sw-import').addEventListener('click', () =>
   swapCall('import', { sobrescrever: el('sw-imp-force').checked }),
 )
 async function saveSwapConfig() {
+  if (!swapState || !swapState.settings) return swapLog('ainda lendo os seus ajustes; tente de novo em alguns segundos', true)
   const pairs = [
     ['autoswitch.threshold', Number(el('sw-threshold').value)],
     ['autoswitch.strategy', el('sw-strategy').value],

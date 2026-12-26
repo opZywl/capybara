@@ -501,6 +501,13 @@ async function swapAction(action, payload = {}) {
         if (Date.now() - ultimaSubida < 45000) return { ok: true, message: 'auto acabou de subir' }
         const s = await swap.readSettings()
         const get = (k, d) => (s && s.values[k] ? s.values[k].value : d)
+  if (payload.dono) {
+    const { accounts } = swap.readAccounts() || {}
+    const conta = (accounts || []).find((c) => String(c.number) === id)
+    if (!conta || conta.email !== payload.dono || (conta.orgUuid || null) !== (payload.donoOrg || null)) {
+      return fail('a lista de contas mudou; confira e tente de novo')
+    }
+  }
         ultimaSubida = Date.now()
         const started = swap.startAuto({
           threshold: get('autoswitch.threshold', 90),
@@ -877,6 +884,7 @@ ipcMain.on('save-config', (_e, patch) => {
     fs.mkdirSync(path.dirname(EXTERNAL_CONFIG), { recursive: true })
     fs.writeFileSync(EXTERNAL_CONFIG, JSON.stringify(obj, null, 2))
   } catch {}
+    if (action !== 'state') agendaTick(0)
   config = loadConfig()
   armed.clear()
   if (win && !win.isDestroyed()) win.webContents.send('config', config)
