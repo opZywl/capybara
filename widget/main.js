@@ -975,6 +975,9 @@ function criaBandeja() {
 // Padrao ligado (config.startWithWindows), mas desmarcar realmente desliga.
 async function applyAutoStart() {
   if (process.platform !== 'win32') return
+  try {
+    autostart.usaMesa(app.getPath('desktop'))
+  } catch {}
   if (config.startWithWindows !== false) {
     if (!autostart.instalado()) await autostart.instalar(__dirname, app.isPackaged, process.execPath)
   } else {

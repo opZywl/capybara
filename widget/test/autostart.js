@@ -79,6 +79,14 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
     autostart.caminhoAtalhoDesktop().startsWith(path.join(nuvem, 'Desktop')),
     autostart.caminhoAtalhoDesktop(),
   )
+  const mesaPt = path.join(nuvem, 'Área de Trabalho')
+  fs.mkdirSync(mesaPt)
+  autostart.usaMesa(mesaPt)
+  const naMesaPt = await autostart.instalarNoDesktop(tmp, true, falso)
+  check('OneDrive em portugues: vale a pasta que o Windows diz', naMesaPt.ok && fs.existsSync(path.join(mesaPt, 'Capybara.lnk')), JSON.stringify(naMesaPt))
+  autostart.usaMesa(path.join(tmp, 'nao-existe'))
+  check('pasta que nao existe nao vale', autostart.caminhoAtalhoDesktop().startsWith(path.join(nuvem, 'Desktop')), autostart.caminhoAtalhoDesktop())
+  autostart.usaMesa(null)
   delete process.env.OneDrive
 
   fs.rmSync(tmp, { recursive: true, force: true })

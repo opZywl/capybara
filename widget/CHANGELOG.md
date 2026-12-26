@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: o atalho com OneDrive
+
+- Com o Windows em português e a área de trabalho no OneDrive, o atalho ia para uma
+  pasta que ninguém vê. Agora ele vai para a que aparece na tela.
+
 ### Segurança: a trava que segura senhas antes do commit
 
 - Pega também o token novo do GitHub, que começa com `github_pat_`, e o segredo de

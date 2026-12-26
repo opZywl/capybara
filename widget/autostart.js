@@ -14,10 +14,16 @@ function pastaInicializacao() {
   return path.join(appdata, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
 }
 
-// Com OneDrive ligado a area de trabalho de verdade fica dentro dele; escrever
-// em ~/Desktop nesse caso cria uma pasta que ninguem ve.
+// Com OneDrive ligado a area de trabalho de verdade fica dentro dele, com o nome
+// no idioma do Windows. Quem sabe qual e o sistema; os outros sao reserva.
+let mesaDoSistema = null
+const usaMesa = (p) => {
+  mesaDoSistema = p
+}
+
 function pastaAreaDeTrabalho() {
   const candidatos = [
+    mesaDoSistema,
     process.env.OneDrive && path.join(process.env.OneDrive, 'Desktop'),
     process.env.OneDriveCommercial && path.join(process.env.OneDriveCommercial, 'Desktop'),
     path.join(process.env.USERPROFILE || os.homedir(), 'Desktop'),
@@ -146,4 +152,5 @@ module.exports = {
   removerDoDesktop,
   noDesktop,
   caminhoAtalhoDesktop,
+  usaMesa,
 }
