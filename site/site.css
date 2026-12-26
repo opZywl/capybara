@@ -90,7 +90,7 @@ nav a:hover{text-decoration:underline;text-decoration-thickness:2px}
 
 #capybara{padding:80px 0 90px}
 fieldset{border:0;min-width:0}
-.uso{--u:.85;--ponta:"85%";position:relative;display:grid}
+.uso{--u:.9;--ponta:"90%";position:relative;display:grid}
 .uso h2+p{max-width:34em}
 .uso input{position:absolute;bottom:0;left:50%;opacity:0;pointer-events:none}
 .trilho{margin-top:24px}
@@ -109,7 +109,7 @@ fieldset{border:0;min-width:0}
 .paradas label:hover{--cor:#3a3a40}
 #uso5:checked~div{--u:.05;--ponta:"5%"}
 #uso40:checked~div{--u:.4;--ponta:"40%"}
-#uso90:checked~div{--u:.9;--ponta:"90%"}
+#uso85:checked~div{--u:.85;--ponta:"85%"}
 #uso100:checked~div{--u:1;--ponta:"100%"}
 #uso5:checked~.trilho i,#uso40:checked~.trilho i{background:#d4d4d8}
 #uso5:checked~div .m5,#uso40:checked~div .m40,#uso85:checked~div .m85,#uso90:checked~div .m90,#uso100:checked~div .m100{display:block}
