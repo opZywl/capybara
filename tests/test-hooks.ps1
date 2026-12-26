@@ -54,6 +54,9 @@ try {
     }
     [IO.File]::WriteAllText($settings, ($antigo | ConvertTo-Json -Depth 10))
     $raizBarra = $sbx.Raiz.Replace('\', '/')
+    $minhaSkill = Join-Path $sbx.Home '.claude\skills\brainstorming\SKILL.md'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $minhaSkill) | Out-Null
+    [IO.File]::WriteAllText($minhaSkill, "---`nname: brainstorming`n---`nminha versao`n")
 
     $r = Invoke-SyncSandbox $sbx -Script 'install-hook.ps1'
     $fim = @(Get-Ganchos 'SessionEnd')
@@ -69,6 +72,7 @@ try {
     Check "skills install: sai com 0 (veio $($r.Ec): $($r.Saida))" ($r.Ec -eq 0)
     Check 'skills install: troca o comando antigo e mantem o que e do usuario' ($inicio.Count -eq 2 -and $inicio[0].hooks[0].command -eq 'meu.cmd')
     Check "skills install: chama o run-hook.cmd direto (veio $($inicio[-1].hooks[0].command))" ($inicio[-1].hooks[0].command -ceq "`"$raizBarra/agent-hooks/run-hook.cmd`" session-start")
+    Check 'skills install: a skill da pessoa com nome parecido fica' ((Test-Path -LiteralPath $minhaSkill) -and (Get-Content -LiteralPath $minhaSkill -Raw) -match 'minha versao')
     $saida = Invoke-ComoClaude $inicio[-1].hooks[0].command
     $contexto = try { ($saida | ConvertFrom-Json).hookSpecificOutput.additionalContext } catch { '' }
     Check 'inicio de sessao: entrega a skill no campo que o Claude Code le' ($contexto -match 'name: capybara-using-capybara')
@@ -84,11 +88,32 @@ try {
     for ($i = 0; $i -lt 50 -and -not (Test-Path -LiteralPath $marcaPlugin); $i++) { Start-Sleep -Milliseconds 100 }
     Check 'fim de sessao pelo plugin: o sync.cmd roda' (Test-Path -LiteralPath $marcaPlugin)
 
+    $cfg = Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($evento in 'SessionStart', 'SessionEnd') {
+        $grupo = @($cfg.hooks.$evento)[-1]
+        $grupo.hooks = @($grupo.hooks) + @([PSCustomObject]@{ type = 'command'; command = "junto-$evento.cmd" })
+    }
+    [IO.File]::WriteAllText($settings, ($cfg | ConvertTo-Json -Depth 10))
+    $null = Invoke-SyncSandbox $sbx @('install') -Script 'skills.ps1'
+    $null = Invoke-SyncSandbox $sbx -Script 'install-hook.ps1'
+    foreach ($evento in 'SessionStart', 'SessionEnd') {
+        $comandos = @(Get-Ganchos $evento | ForEach-Object { $_.hooks.command })
+        Check "$evento de novo: o comando de outro programa no mesmo grupo fica (veio $($comandos -join ' | '))" ($comandos -contains "junto-$evento.cmd" -and @($comandos -match 'run-hook|sync\.cmd').Count -eq 1)
+    }
+
     $r = Invoke-SyncSandbox $sbx @('uninstall') -Script 'skills.ps1'
-    $inicio = @(Get-Ganchos 'SessionStart')
-    Check 'skills uninstall: tira so o do capybara' ($inicio.Count -eq 1 -and $inicio[0].hooks[0].command -eq 'meu.cmd')
+    $inicio = @(Get-Ganchos 'SessionStart' | ForEach-Object { $_.hooks.command })
+    Check "skills uninstall: tira so o do capybara (ficou $($inicio -join ' | '))" (($inicio -join '|') -eq 'meu.cmd|junto-SessionStart.cmd')
+    Check 'skills uninstall: a skill da pessoa continua' (Test-Path -LiteralPath $minhaSkill)
     $r = Invoke-SyncSandbox $sbx -Script 'uninstall-hook.ps1'
-    Check 'uninstall-hook: tira o envio' (@(Get-Ganchos 'SessionEnd').Count -eq 0)
+    $fim = @(Get-Ganchos 'SessionEnd' | ForEach-Object { $_.hooks.command })
+    Check "uninstall-hook: tira so o envio (ficou $($fim -join ' | '))" (($fim -join '|') -eq 'junto-SessionEnd.cmd')
+    $cfg = Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cfg.hooks.PSObject.Properties.Remove('SessionEnd')
+    [IO.File]::WriteAllText($settings, ($cfg | ConvertTo-Json -Depth 10))
+    $null = Invoke-SyncSandbox $sbx -Script 'install-hook.ps1'
+    $r = Invoke-SyncSandbox $sbx -Script 'uninstall-hook.ps1'
+    Check 'uninstall-hook: sozinho no grupo, sai o grupo inteiro' (@(Get-Ganchos 'SessionEnd').Count -eq 0)
 } catch {
     Check "excecao: $_ $($_.ScriptStackTrace)" $false
 } finally {

@@ -106,6 +106,18 @@ function Test-IsCapybaraSyncEntry($entry) {
     return @($comandos -match 'sync\.(cmd|sh).*--background').Count -gt 0
 }
 
+function Remove-ComandoDoHook($entradas, [string]$padrao) {
+    foreach ($entrada in @($entradas)) {
+        if ($null -eq $entrada -or $entrada.command -match $padrao) { continue }
+        if (@($entrada.hooks | Where-Object { $_.command -match $padrao }).Count -gt 0) {
+            $ficam = @($entrada.hooks | Where-Object { $_.command -notmatch $padrao })
+            if ($ficam.Count -eq 0) { continue }
+            $entrada.hooks = $ficam
+        }
+        $entrada
+    }
+}
+
 function Test-HookEnvio {
     $settings = Join-Path $env:USERPROFILE ".claude\settings.json"
     return ((Test-Path -LiteralPath $settings) -and ((Get-Content -LiteralPath $settings -Raw) -match 'sync\.(cmd|sh).{0,4}\s--background'))

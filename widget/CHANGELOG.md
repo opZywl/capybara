@@ -6,6 +6,13 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: instalar e tirar as skills e os hooks
+
+- `skills.cmd install` apagava skill sua com nome igual ao de uma do capybara sem o
+  prefixo, como `brainstorming`. Agora ele só mexe nas `capybara-*`.
+- Comando de outro programa que estivesse no mesmo grupo do hook, no
+  `settings.json`, sumia ao instalar ou tirar. Agora fica.
+
 ### Corrigido: voltar a pedir permissão
 
 - `permissions.cmd revoke` dizia que o Claude Code tinha voltado a perguntar, mas

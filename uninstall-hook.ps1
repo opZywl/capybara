@@ -35,13 +35,12 @@ if (-not ($settings.hooks.PSObject.Properties.Name -contains 'SessionEnd')) {
 }
 
 $existing = @($settings.hooks.SessionEnd)
-$filtered = @($existing | Where-Object { -not (Test-IsCapybaraSyncEntry $_) })
-
-if ($filtered.Count -eq $existing.Count) {
+if (@($existing | Where-Object { Test-IsCapybaraSyncEntry $_ }).Count -eq 0) {
     Write-Host "Nao achei nenhum hook capybara sync."
     exit 0
 }
 
+$filtered = @(Remove-ComandoDoHook $existing 'sync\.(cmd|sh).*--background')
 if ($filtered.Count -eq 0) {
     $settings.hooks.PSObject.Properties.Remove('SessionEnd')
 } else {

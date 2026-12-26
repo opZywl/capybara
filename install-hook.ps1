@@ -68,7 +68,7 @@ $newEntry = [PSCustomObject]@{
 
 if ($hooks.PSObject.Properties.Name -contains 'SessionEnd') {
     $existing = @($hooks.SessionEnd)
-    $filtered = @($existing | Where-Object { -not (Test-IsCapybaraSyncEntry $_) })
+    $filtered = @(Remove-ComandoDoHook $existing 'sync\.(cmd|sh).*--background')
     $hooks.SessionEnd = @($filtered) + @($newEntry)
 } else {
     $hooks | Add-Member -NotePropertyName 'SessionEnd' -NotePropertyValue @($newEntry) -Force

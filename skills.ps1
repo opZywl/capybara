@@ -149,22 +149,7 @@ function Assert-ChildPath($path, $expectedParent, $label) {
 }
 
 function Get-ManagedSkillNames {
-    return @(
-        'brainstorming',
-        'dispatching-parallel-agents',
-        'executing-plans',
-        'finishing-a-development-branch',
-        'receiving-code-review',
-        'requesting-code-review',
-        'subagent-driven-development',
-        'systematic-debugging',
-        'test-driven-development',
-        'using-capybara',
-        'using-git-worktrees',
-        'verification-before-completion',
-        'writing-plans',
-        'writing-skills'
-    ) + @((Get-CapybaraSkillDirs | Select-Object -ExpandProperty Name))
+    return @(Get-CapybaraSkillDirs | Select-Object -ExpandProperty Name)
 }
 
 function New-CapybaraSkillsSnapshot($reason) {
@@ -264,6 +249,7 @@ function Restore-CapybaraSkillsSnapshot($target) {
         }
     }
     foreach ($skill in Get-ChildItem -Directory -LiteralPath $snapshotSkills) {
+        if (Test-Path -LiteralPath (Join-Path $claudeSkills $skill.Name)) { continue }
         Copy-Item -LiteralPath $skill.FullName -Destination (Join-Path $claudeSkills $skill.Name) -Recurse -Force
     }
     $snapshotSettings = Join-Path $snapshot 'settings.json'
@@ -335,7 +321,7 @@ function Install-SessionStartHook {
 
     if ($hooks.PSObject.Properties.Name -contains 'SessionStart') {
         $existing = @($hooks.SessionStart)
-        $filtered = @($existing | Where-Object { -not (Entry-HasCommand $_ 'agent-hooks*run-hook.cmd') })
+        $filtered = @(Remove-ComandoDoHook $existing 'agent-hooks.*run-hook\.cmd')
         $hooks.SessionStart = @($filtered) + @($newEntry)
     } else {
         $hooks | Add-Member -NotePropertyName 'SessionStart' -NotePropertyValue @($newEntry) -Force
@@ -354,7 +340,7 @@ function Remove-SessionStartHook {
     if (-not ($settings.PSObject.Properties.Name -contains 'hooks')) { return }
     $hooks = $settings.hooks
     if (-not ($hooks.PSObject.Properties.Name -contains 'SessionStart')) { return }
-    $filtered = @(@($hooks.SessionStart) | Where-Object { -not (Entry-HasCommand $_ 'agent-hooks*run-hook.cmd') })
+    $filtered = @(Remove-ComandoDoHook $hooks.SessionStart 'agent-hooks.*run-hook\.cmd')
     $hooks.SessionStart = $filtered
     Copy-Item $settingsPath "$settingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')" -Force
     Save-JsonFile $settingsPath $settings
@@ -367,7 +353,6 @@ function Install-CapybaraSkills($installSessionStart) {
     if (-not (Test-Path $claudeSkills)) { New-Item -ItemType Directory -Force -Path $claudeSkills | Out-Null }
 
     $null = New-CapybaraSkillsSnapshot 'pre-install'
-    Remove-LegacyUpstreamSkills
 
     foreach ($skill in $skillDirs) {
         $dst = Join-Path $claudeSkills $skill.Name
@@ -413,24 +398,6 @@ function Install-CapybaraSkills($installSessionStart) {
     }
 
     if ($installSessionStart) { Install-SessionStartHook }
-}
-
-function Remove-LegacyUpstreamSkills {
-    if (-not (Test-Path $claudeSkills)) { return }
-    $legacyNames = @(Get-ManagedSkillNames | Where-Object { $_ -notlike 'capybara-*' })
-    $removed = 0
-    foreach ($name in $legacyNames) {
-        $dir = Join-Path $claudeSkills $name
-        $skillFile = Join-Path $dir 'SKILL.md'
-        if (-not (Test-Path $skillFile)) { continue }
-        $raw = [System.IO.File]::ReadAllText($skillFile, [System.Text.Encoding]::UTF8)
-        $frontmatterName = if ($raw -match '(?m)^name:\s*([A-Za-z0-9_-]+)\s*$') { $Matches[1] } else { '' }
-        if ($frontmatterName -eq $name -or $raw -match 'Superpowers|superpowers|using-superpowers') {
-            Remove-Item -LiteralPath $dir -Recurse -Force
-            $removed++
-        }
-    }
-    if ($removed -gt 0) { Write-Ok "skills legadas removidas ($removed)" }
 }
 
 function Uninstall-CapybaraSkills {
