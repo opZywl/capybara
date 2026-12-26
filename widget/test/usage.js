@@ -336,6 +336,28 @@ async function main() {
     check('primeira casa do mapa comeca na meia-noite local', saida.d[0] === 1000 && saida.m === 1011, `${saida.d[0]}/${saida.m} (esperado 1000/1011)`)
   })
 
+  await caso('sessao de quem usa muitas horas sem parar', async () => {
+    const dir = novaPasta()
+    const arq = path.join(dir, 'a.jsonl')
+    const agora = () => AGORA
+    const HORA = 3600
+    const seguidas = []
+    for (let h = 14; h >= 0; h -= 0.5) seguidas.push(recente(h * HORA, 1000, `h${h}`))
+    escreve(arq, seguidas)
+    const r = createUsageTracker({ projectsDir: dir, watch: false, fullWalkMs: 0, agora })
+    const u = await r.refresh(CONF)
+    check('14 horas seguidas: a janela de agora abriu ha 4 horas', Math.round(u.session.resetMs / 60000) === 60 && u.session.tokens === 9000, `${Math.round(u.session.resetMs / 60000)}min, ${u.session.tokens} tokens`)
+    acrescenta(arq, [recente(0, 500, 'mais')])
+    const v = await r.refresh(CONF)
+    check('mensagem nova soma na mesma janela', Math.round(v.session.resetMs / 60000) === 60 && v.session.tokens === 9500, `${Math.round(v.session.resetMs / 60000)}min, ${v.session.tokens} tokens`)
+    r.close()
+    escreve(arq, [recente(11 * HORA, 7, 'velha'), recente(3 * HORA, 70, 'depois da pausa'), recente(HORA, 700, 'agora')])
+    const p = createUsageTracker({ projectsDir: dir, watch: false, fullWalkMs: 0, agora })
+    const w = await p.refresh(CONF)
+    p.close()
+    check('depois de uma pausa de 5 horas a fila recomeca', Math.round(w.session.resetMs / 60000) === 120 && w.session.tokens === 770, `${Math.round(w.session.resetMs / 60000)}min, ${w.session.tokens} tokens`)
+  })
+
   await caso('indice persistido entre aberturas', async () => {
     const dir = novaPasta()
     const idx = path.join(novaPasta(), 'uso-indice.json')

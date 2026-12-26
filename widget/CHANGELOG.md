@@ -6,6 +6,12 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: a sessão de quem usa muitas horas seguidas
+
+- Depois de mais de 12 horas sem uma pausa de 5, os tokens da sessão e a hora do
+  reset saíam errados. As porcentagens das suas contas não mudam: elas vêm da
+  Anthropic.
+
 ### Corrigido: acentos no painel de comandos
 
 - A saída aparecia com letras quebradas, como em "configura��o". Agora chega

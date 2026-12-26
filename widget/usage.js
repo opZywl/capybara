@@ -247,6 +247,7 @@ function createUsageTracker(opcoes = {}) {
   let observador = null
   let emCurso = null
   let diaPodado = null
+  let inicioSessao = null
   let bufLeitura = null
   let lidos = 0
   let arquivosLidos = 0
@@ -294,6 +295,19 @@ function createUsageTracker(opcoes = {}) {
     semChaveTotal = 0
     precisaVarrer = true
     indiceSujo = true
+    inicioSessao = null
+  }
+
+  // A janela de 5h abre na primeira mensagem depois que a anterior acaba. Sem uma
+  // pausa que diga onde a fila comeca, so olhando todas as mensagens guardadas.
+  function inicioPorTudo() {
+    const ts = new Float64Array(porChave.size + semChaveTotal)
+    let n = 0
+    for (const v of porChave.values()) ts[n++] = v.e.ts
+    for (const est of arquivos.values()) for (const e of est.semChave) ts[n++] = e.ts
+    let inicio = null
+    for (const t of ts.subarray(0, n).sort()) if (inicio === null || t >= inicio + SESSION_MS) inicio = t
+    return inicio
   }
 
   function novoEstado() {
@@ -722,13 +736,17 @@ function createUsageTracker(opcoes = {}) {
     // 5h session window (like /usage "Current session")
     recent.sort((a, b) => a.ts - b.ts)
     let sStart = null
-    let sEnd = null
-    for (const e of recent) {
-      if (sStart === null || e.ts >= sEnd) {
-        sStart = e.ts
-        sEnd = sStart + SESSION_MS
-      }
+    let desde = recent.length - 1
+    while (desde >= 0 && recent[desde].ts - (desde ? recent[desde - 1].ts : recentCutoff) < SESSION_MS) desde--
+    if (desde < 0 && recent.length) {
+      const serve = inicioSessao !== null && inicioSessao + SESSION_MS >= recentCutoff
+      sStart = serve ? inicioSessao : inicioPorTudo()
     }
+    for (let i = Math.max(0, desde); i < recent.length; i++) {
+      if (sStart === null || recent[i].ts >= sStart + SESSION_MS) sStart = recent[i].ts
+    }
+    inicioSessao = sStart
+    const sEnd = sStart === null ? null : sStart + SESSION_MS
     const planB = PLAN_BUDGETS[config.plan]
     const sessionBudget = planB ? planB.session : config.sessionTokenBudget
     const weeklyBudget = planB ? planB.week : config.weeklyTokenBudget
