@@ -58,4 +58,5 @@ Quase todos têm versão `.sh`. Detalhes em [SETUP.md](SETUP.md).
 - Caminho de usuário nunca fixo: `$env:USERPROFILE`, `$HOME` ou `os.homedir()`.
 - Mudou script da raiz, hook ou skill: `tests\run-all.cmd` e `bash tests/run-all.sh`. Os testes de sync usam repositórios de mentira, nunca o `capybara-memory` de verdade.
 - Mudou o widget: `npm test` em `widget/` e `capybara.cmd --build`. O `.exe` aberto segura a pasta `dist`.
+- Mudou o site, ou um comando do README que aparece nele: `node site/testa.mjs`. A `main` publica sozinha no GitHub Pages.
 - As licenças de `widget/`, `claude-swap/` e `vendor/superpowers/` ficam como estão.
