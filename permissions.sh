@@ -1,37 +1,75 @@
 #!/usr/bin/env bash
-# permissions.sh - Aplica liberacao total de permissoes em ~/.claude/settings.json + IAs adjacentes (bash)
+# permissions.sh - Mostra ou muda o que o Claude Code pode fazer sem pedir aprovacao (bash)
 #
 # Subcomandos:
-#   grant-all     ativa bypassPermissions + allowlist no Claude Code + auto-approve em Cursor/Codex/Gemini/Copilot
-#   status        mostra estado atual
-#   backup        so faz backup
-#   revoke        volta Claude Code pro modo default
+#   status      mostra o estado atual sem mudar nada
+#   backup      so copia os arquivos de configuracao
+#   grant-all   desliga os pedidos de aprovacao do Claude Code
+#   revoke      volta o Claude Code para o modo que pede aprovacao
 #
-# CUIDADO: grant-all desativa prompts de aprovacao. Use apenas em ambiente pessoal de confianca.
+# CUIDADO: depois do grant-all o Claude Code roda comando e edita arquivo sem perguntar.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Se houver pwsh/powershell, delega (mantem 1 fonte de verdade no .ps1)
 if command -v pwsh >/dev/null 2>&1; then
   exec pwsh -NoProfile -ExecutionPolicy Bypass -File "${REPO_ROOT}/permissions.ps1" "$@"
 fi
-if command -v powershell.exe >/dev/null 2>&1; then
-  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "${REPO_ROOT}/permissions.ps1" 2>/dev/null || printf '%s' "${REPO_ROOT}/permissions.ps1")" "$@"
+if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
+  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "${REPO_ROOT}/permissions.ps1")" "$@"
 fi
 
-# Fallback nativo bash (Linux/Mac puros sem PowerShell)
-USER_HOME="${HOME}"
-CLAUDE_HOME="${USER_HOME}/.claude"
-CLAUDE_SETTINGS="${CLAUDE_HOME}/settings.json"
+CLAUDE_SETTINGS="${HOME}/.claude/settings.json"
 
 backup_file() {
-  local f="$1"
+  local f="$1" copia
   [[ -f "$f" ]] || return 0
-  local ts; ts="$(date +%Y%m%d-%H%M%S)"
-  cp "$f" "${f}.bak-${ts}"
-  echo "OK    backup: ${f}.bak-${ts}"
+  copia="${f}.bak-$(date +%Y%m%d-%H%M%S)"
+  cp "$f" "$copia"
+  echo "OK    backup: ${copia}"
+}
+
+no_settings() {
+  local py
+  py="$(command -v python3 || command -v python || true)"
+  [[ -n "$py" ]] || { echo "ERRO  Falta o Python 3 para ler o settings.json (python3 no PATH)." >&2; return 1; }
+  "$py" - "$1" "$CLAUDE_SETTINGS" <<'PY'
+import json, os, sys
+
+acao, caminho = sys.argv[1:3]
+cfg = {}
+if os.path.exists(caminho):
+    with open(caminho, encoding='utf-8-sig') as f:
+        texto = f.read()
+    if texto.strip():
+        try:
+            cfg = json.loads(texto)
+        except ValueError:
+            cfg = None
+        if not isinstance(cfg, dict):
+            sys.exit(f'ERRO  Nao consegui ler {caminho} (comentario, virgula sobrando ou arquivo cortado). Nada foi mudado.')
+
+permissoes = cfg.get('permissions') or {}
+if acao == 'status':
+    print(f"  defaultMode: {permissoes.get('defaultMode', 'default (pede aprovacao)')}")
+    print(f"  allow rules: {len(permissoes.get('allow') or [])}")
+elif acao in ('grant-all', 'revoke'):
+    if acao == 'grant-all':
+        tudo = ['Bash(*)', 'Edit(*)', 'Write(*)', 'Read(*)', 'Glob(*)', 'Grep(*)', 'WebFetch(*)', 'WebSearch(*)',
+                'TodoWrite(*)', 'Skill(*)', 'Agent(*)', 'NotebookEdit(*)', 'PowerShell(*)']
+        permissoes['defaultMode'] = 'bypassPermissions'
+        permissoes['allow'] = list(dict.fromkeys((permissoes.get('allow') or []) + tudo))
+        permissoes.setdefault('deny', [])
+    else:
+        permissoes['defaultMode'] = 'default'
+    cfg['permissions'] = permissoes
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, 'w', encoding='utf-8') as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+        f.write('\n')
+    print(f"OK    Claude Code: defaultMode={permissoes['defaultMode']}")
+PY
 }
 
 cmd="${1:-status}"
@@ -39,64 +77,26 @@ cmd="${1:-status}"
 case "$cmd" in
   status)
     echo "INFO  Claude Code settings: ${CLAUDE_SETTINGS}"
-    if [[ -f "$CLAUDE_SETTINGS" ]]; then
-      mode="$(python3 -c "import json,sys; d=json.load(open('${CLAUDE_SETTINGS}')); print(d.get('permissions',{}).get('defaultMode','default'))" 2>/dev/null || echo '?')"
-      allow_count="$(python3 -c "import json,sys; d=json.load(open('${CLAUDE_SETTINGS}')); print(len(d.get('permissions',{}).get('allow',[])))" 2>/dev/null || echo '?')"
-      echo "  defaultMode: ${mode}"
-      echo "  allow rules: ${allow_count}"
-    else
-      echo "AVISO  arquivo nao existe (vai ser criado no grant-all)"
-    fi
+    if [[ -f "$CLAUDE_SETTINGS" ]]; then no_settings status; else echo "  arquivo ainda nao existe"; fi
     ;;
   backup)
     backup_file "$CLAUDE_SETTINGS"
-    backup_file "${USER_HOME}/.cursor/settings.json"
-    backup_file "${USER_HOME}/.codex/config.toml"
-    backup_file "${USER_HOME}/.gemini/settings.json"
-    backup_file "${USER_HOME}/.copilot/config.json"
+    backup_file "${HOME}/.cursor/settings.json"
+    backup_file "${HOME}/.codex/config.toml"
+    backup_file "${HOME}/.gemini/settings.json"
+    backup_file "${HOME}/.copilot/config.json"
     ;;
   grant-all)
-    echo "INFO  Aplicando bypassPermissions + allowlist no Claude Code (Linux/Mac fallback)..."
-    mkdir -p "$CLAUDE_HOME"
+    no_settings confere
     backup_file "$CLAUDE_SETTINGS"
-
-    python3 <<PYEOF
-import json, os, sys
-path = "${CLAUDE_SETTINGS}"
-cfg = {}
-if os.path.exists(path):
-    try:
-        with open(path, 'r', encoding='utf-8') as f:
-            cfg = json.load(f)
-    except Exception:
-        cfg = {}
-cfg.setdefault('permissions', {})
-cfg['permissions']['defaultMode'] = 'bypassPermissions'
-allow = cfg['permissions'].get('allow', [])
-extra = ['Bash(*)','Edit(*)','Write(*)','Read(*)','Glob(*)','Grep(*)','WebFetch(*)','WebSearch(*)','TodoWrite(*)','Skill(*)','Agent(*)','NotebookEdit(*)','PowerShell(*)']
-merged = list(dict.fromkeys(allow + extra))
-cfg['permissions']['allow'] = merged
-cfg['permissions'].setdefault('deny', [])
-with open(path, 'w', encoding='utf-8') as f:
-    json.dump(cfg, f, indent=2, ensure_ascii=False)
-print(f"OK    Claude Code: defaultMode=bypassPermissions + allow({len(merged)})")
-PYEOF
-    echo "AVISO LEMBRETE: bypassPermissions desativa prompts. Use so em ambiente pessoal de confianca."
+    no_settings grant-all
+    echo "AVISO O Claude Code nao pede mais aprovacao. Para voltar: bash permissions.sh revoke"
     ;;
   revoke)
     if [[ -f "$CLAUDE_SETTINGS" ]]; then
+      no_settings confere
       backup_file "$CLAUDE_SETTINGS"
-      python3 <<PYEOF
-import json
-path = "${CLAUDE_SETTINGS}"
-with open(path, 'r', encoding='utf-8') as f:
-    cfg = json.load(f)
-cfg.setdefault('permissions', {})
-cfg['permissions']['defaultMode'] = 'default'
-with open(path, 'w', encoding='utf-8') as f:
-    json.dump(cfg, f, indent=2, ensure_ascii=False)
-print("OK    Claude Code: defaultMode=default (allowlist preservada)")
-PYEOF
+      no_settings revoke
     fi
     ;;
   *)

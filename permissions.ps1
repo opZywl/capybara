@@ -1,13 +1,13 @@
-# permissions.ps1 - Aplica liberacao total de permissoes em ~/.claude/settings.json + IAs adjacentes
+# permissions.ps1 - Mostra ou muda o que as IAs podem fazer sem pedir aprovacao
 #
 # Subcomandos:
-#   grant-all          ativa bypassPermissions + allowlist ampla pro Claude Code (+ Cursor/Codex/Gemini/Copilot)
-#   status             mostra o estado atual sem mudar nada
-#   revoke             volta pro modo default (com prompts), preserva allowlist customizada do user
-#   backup             apenas backup de ~/.claude/settings.json (e adjacentes), sem mudar
+#   status      mostra o estado atual sem mudar nada
+#   backup      so copia os arquivos de configuracao
+#   grant-all   desliga os pedidos de aprovacao no Claude Code, e no Cursor, Codex, Gemini e Copilot se existirem
+#   revoke      volta o Claude Code para o modo que pede aprovacao
 #
-# CUIDADO: grant-all ativa "bypassPermissions" — Claude Code para de pedir aprovacao pra tools (Bash, Edit, Write, etc.).
-# Use apenas em ambiente pessoal de confianca. SEMPRE faz backup antes (settings.json.bak-YYYYMMDD-HHMMSS).
+# CUIDADO: depois do grant-all o Claude Code roda comando e edita arquivo sem perguntar.
+# Cada arquivo ganha antes uma copia .bak-AAAAMMDD-HHMMSS. O que nao da para ler fica como esta.
 
 $ErrorActionPreference = 'Stop'
 
@@ -27,7 +27,7 @@ function Write-Bad($m)  { Write-Host "ERRO  $m" -ForegroundColor Red }
 function Write-Info($m) { Write-Host "INFO  $m" -ForegroundColor Cyan }
 
 function Backup-File($path) {
-    if (-not (Test-Path $path)) { return $null }
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
     $ts = Get-Date -Format 'yyyyMMdd-HHmmss'
     $bak = "$path.bak-$ts"
     Copy-Item -LiteralPath $path -Destination $bak -Force
@@ -35,56 +35,42 @@ function Backup-File($path) {
     return $bak
 }
 
-function ConvertTo-PlainHashtable($value) {
+function ConvertTo-Dicionario($value) {
     if ($null -eq $value) { return $null }
-    if ($value -is [System.Collections.IDictionary]) {
-        $hash = @{}
-        foreach ($key in $value.Keys) {
-            $hash[$key] = ConvertTo-PlainHashtable $value[$key]
-        }
-        return $hash
+    if ($value -is [System.Management.Automation.PSCustomObject]) {
+        $dic = [ordered]@{}
+        foreach ($prop in $value.PSObject.Properties) { $dic[$prop.Name] = ConvertTo-Dicionario $prop.Value }
+        return $dic
     }
-    if ($value -is [System.Collections.IEnumerable] -and $value -isnot [string]) {
-        $items = @()
-        foreach ($item in $value) {
-            $items += ConvertTo-PlainHashtable $item
-        }
-        return $items
-    }
-    if ($value -is [pscustomobject]) {
-        $hash = @{}
-        foreach ($prop in $value.PSObject.Properties) {
-            $hash[$prop.Name] = ConvertTo-PlainHashtable $prop.Value
-        }
-        return $hash
+    if ($value -is [array]) {
+        $itens = [System.Collections.ArrayList]::new()
+        foreach ($item in $value) { [void]$itens.Add((ConvertTo-Dicionario $item)) }
+        return , $itens.ToArray()
     }
     return $value
 }
 
-function Read-JsonOrEmpty($path) {
-    if (-not (Test-Path $path)) { return @{} }
-    try {
-        $raw = [System.IO.File]::ReadAllText($path, [System.Text.UTF8Encoding]::new($true))
-        if (-not $raw.Trim()) { return @{} }
-        $obj = $raw | ConvertFrom-Json
-        if ($null -eq $obj) { return @{} }
-        return ConvertTo-PlainHashtable $obj
-    } catch {
-        Write-Warn "$path corrompido, tratando como vazio (backup do original em .bak-corrupt-*)"
-        Copy-Item -LiteralPath $path -Destination "$path.bak-corrupt-$(Get-Date -Format 'yyyyMMdd-HHmmss')" -Force
-        return @{}
+# Devolve $null quando o arquivo existe e nao da para ler. Gravar por cima apagaria tudo o que esta nele
+function Read-Config($path) {
+    if (-not (Test-Path -LiteralPath $path)) { return [ordered]@{} }
+    $raw = [System.IO.File]::ReadAllText($path)
+    if (-not $raw.Trim()) { return [ordered]@{} }
+    $obj = $null
+    try { $obj = ConvertFrom-Json -InputObject $raw } catch {}
+    if ($obj -isnot [System.Management.Automation.PSCustomObject]) {
+        Write-Warn "Nao consegui ler $path (comentario, virgula sobrando ou arquivo cortado). Ele ficou como estava."
+        return $null
     }
+    return ConvertTo-Dicionario $obj
 }
 
 function Save-Json($path, $obj) {
     $dir = Split-Path $path -Parent
-    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-    $json = ($obj | ConvertTo-Json -Depth 20)
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $json = ($obj | ConvertTo-Json -Depth 30)
     [System.IO.File]::WriteAllText($path, $json, $utf8NoBom)
 }
 
-# Allowlist ampla — qualquer Bash/PowerShell + tools default. NAO inclui acoes destrutivas remotas.
-# Cobre 99% do uso diario: git, npm, pwsh, build, test, format, fetch, lint, etc.
 $capybaraAllowList = @(
     'Bash(*)',
     'Edit(*)',
@@ -103,8 +89,9 @@ $capybaraAllowList = @(
 
 function Show-Status {
     Write-Info "Claude Code settings: $claudeSettings"
-    if (Test-Path $claudeSettings) {
-        $cfg = Read-JsonOrEmpty $claudeSettings
+    if (Test-Path -LiteralPath $claudeSettings) {
+        $cfg = Read-Config $claudeSettings
+        if ($null -eq $cfg) { $cfg = @{ permissions = @{ defaultMode = '?' } } }
         $mode = if ($cfg.permissions -and $cfg.permissions.defaultMode) { $cfg.permissions.defaultMode } else { 'default (pede aprovacao)' }
         $allowCount = if ($cfg.permissions -and $cfg.permissions.allow) { @($cfg.permissions.allow).Count } else { 0 }
         $denyCount  = if ($cfg.permissions -and $cfg.permissions.deny)  { @($cfg.permissions.deny).Count }  else { 0 }
@@ -141,15 +128,16 @@ function Show-Status {
 function Grant-AllClaude {
     Write-Info "Aplicando bypassPermissions + allowlist ampla no Claude Code..."
     if (-not (Test-Path $claudeHome)) { New-Item -ItemType Directory -Force -Path $claudeHome | Out-Null }
+    $cfg = Read-Config $claudeSettings
+    if ($null -eq $cfg) {
+        Write-Bad "Nada foi mudado em nenhuma IA. Arrume o settings.json do Claude Code e rode de novo."
+        exit 1
+    }
     $bak = Backup-File $claudeSettings
+    if (-not $cfg.permissions) { $cfg.permissions = [ordered]@{} }
 
-    $cfg = Read-JsonOrEmpty $claudeSettings
-    if (-not $cfg.permissions) { $cfg.permissions = @{} }
-
-    # defaultMode pra bypassPermissions — NUNCA mais pede aprovacao
     $cfg.permissions.defaultMode = 'bypassPermissions'
 
-    # Allowlist (merge — nao remove o que ja existe)
     $existingAllow = @()
     if ($cfg.permissions.allow) { $existingAllow = @($cfg.permissions.allow) }
     $mergedAllow = @($existingAllow + $capybaraAllowList | Select-Object -Unique)
@@ -169,9 +157,9 @@ function Grant-AllCursor {
         return
     }
     Write-Info "Aplicando auto-run no Cursor..."
+    $cfg = Read-Config $settingsPath
+    if ($null -eq $cfg) { return }
     $null = Backup-File $settingsPath
-    $cfg = Read-JsonOrEmpty $settingsPath
-    # Cursor usa "cursor.cmd-k.alwaysSendDiagnostic" + "cursor.composer.autoRun" e similares
     $cfg['cursor.composer.autoRun'] = $true
     $cfg['cursor.composer.allowDangerousActions'] = $true
     if (-not $cfg['cursor.composer.allowedCommands']) {
@@ -188,13 +176,21 @@ function Grant-AllCodex {
         return
     }
     Write-Info "Aplicando auto-approve no Codex CLI..."
-    $null = Backup-File $cfgPath
-    $existing = if (Test-Path $cfgPath) { Get-Content $cfgPath -Raw -Encoding UTF8 } else { '' }
-    if ($existing -notmatch '(?m)^\s*approval_policy\s*=') {
-        $append = "`n# Capybara: auto-approve pra rodar sem prompt`napproval_policy = `"auto`"`nsandbox_mode = `"workspace-write`"`n"
-        [System.IO.File]::AppendAllText($cfgPath, $append, $utf8NoBom)
+    # Depois do primeiro [titulo] a chave valeria so para aquela secao, por isso entra no comeco.
+    # A versao antiga daqui gravava no fim, com um valor que o Codex recusa
+    $atual = if (Test-Path -LiteralPath $cfgPath) { [System.IO.File]::ReadAllText($cfgPath) } else { '' }
+    $texto = $atual -replace '(?m)^# Capybara: auto-approve[^\n]*\napproval_policy = "auto"\r?\nsandbox_mode = "workspace-write"(\r?\n|\z)', ''
+    $comeco = ($texto -split '(?m)^[ \t]*\[', 2)[0]
+    $novas = ''
+    if ($comeco -notmatch '(?m)^[ \t]*approval_policy[ \t]*=') { $novas += "approval_policy = `"never`"`n" }
+    if ($comeco -notmatch '(?m)^[ \t]*sandbox_mode[ \t]*=') { $novas += "sandbox_mode = `"workspace-write`"`n" }
+    if ($novas + $texto -ceq $atual) {
+        Write-Ok "Codex CLI: o config.toml ja diz quando pedir aprovacao, ficou como estava"
+        return
     }
-    Write-Ok "Codex CLI: approval_policy=auto"
+    $null = Backup-File $cfgPath
+    [System.IO.File]::WriteAllText($cfgPath, $novas + $texto, $utf8NoBom)
+    Write-Ok "Codex CLI: nao pede aprovacao, e so escreve na pasta do projeto"
 }
 
 function Grant-AllGemini {
@@ -204,10 +200,11 @@ function Grant-AllGemini {
         return
     }
     Write-Info "Aplicando auto-accept no Gemini CLI..."
+    $cfg = Read-Config $settingsPath
+    if ($null -eq $cfg) { return }
     $null = Backup-File $settingsPath
-    $cfg = Read-JsonOrEmpty $settingsPath
     $cfg['autoAccept'] = $true
-    if (-not $cfg['toolPermissions']) { $cfg['toolPermissions'] = @{} }
+    if (-not $cfg['toolPermissions']) { $cfg['toolPermissions'] = [ordered]@{} }
     $cfg['toolPermissions']['shell'] = 'auto'
     $cfg['toolPermissions']['edit']  = 'auto'
     $cfg['toolPermissions']['write'] = 'auto'
@@ -222,8 +219,9 @@ function Grant-AllCopilot {
         return
     }
     Write-Info "Aplicando trust-all no Copilot CLI..."
+    $cfg = Read-Config $cfgPath
+    if ($null -eq $cfg) { return }
     $null = Backup-File $cfgPath
-    $cfg = Read-JsonOrEmpty $cfgPath
     $cfg['trustAllCommands'] = $true
     $cfg['autoApprove'] = $true
     Save-Json $cfgPath $cfg
@@ -243,17 +241,14 @@ function Grant-All {
 
 function Revoke-All {
     Write-Info "Revertendo pra modo default (com prompts)..."
-    if (Test-Path $claudeSettings) {
+    if (Test-Path -LiteralPath $claudeSettings) {
+        $cfg = Read-Config $claudeSettings
+        if ($null -eq $cfg) { exit 1 }
         $null = Backup-File $claudeSettings
-        $cfg = Read-JsonOrEmpty $claudeSettings
-        if ($cfg.permissions) {
-            $cfg.permissions.defaultMode = 'default'
-            # NAO mexo no allow/deny — pode ser customizacao do user
-        }
+        if ($cfg.permissions) { $cfg.permissions.defaultMode = 'default' }
         Save-Json $claudeSettings $cfg
         Write-Ok "Claude Code: defaultMode=default (allowlist preservada)"
     }
-    # Cursor/Codex/Gemini/Copilot: deixo o user reverter manualmente porque os defaults variam por instalacao
     Write-Warn "Outras IAs (Cursor/Codex/Gemini/Copilot): backups feitos quando grant-all rodou. Restaure manualmente se quiser reverter."
 }
 
