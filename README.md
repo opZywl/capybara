@@ -603,7 +603,7 @@ Use only accounts that are yours, and check what Anthropic's terms say about you
 - **`npm install` fails:** check the version with `node --version`. It must be 22.12 or newer.
 - **It says "Sem conta configurada" (no account set up):** the first account still has to be saved. It is step 1 of the [first steps](#first-steps).
 - **It stays on "Esperando a primeira leitura" (waiting for the first reading):** the [badge](#accounts) next to the account's name says what happened.
-- **The widget says "Gerenciador de contas não encontrado nesta máquina" (account manager not found on this machine), the terminal says "No module named claude_swap" or `capybara.cmd` says that installing cswap failed:** Python is missing, was installed after capybara or is older than 3.12. Check with `python --version` and, if you need to, run `winget install Python.Python.3.13`. Then close the widget with **Sair** (quit) in the tray and run `.\capybara.cmd` in a new terminal.
+- **The widget says "Gerenciador de contas não encontrado nesta máquina" (account manager not found on this machine), the terminal says "No module named claude_swap" or `capybara.cmd` says "Nao achei o Python 3.12 ou mais novo" (Python 3.12 or newer not found) or that installing cswap failed:** Python is missing, was installed after capybara or is older than 3.12. Check with `python --version` and, if you need to, run `winget install Python.Python.3.13`. Then close the widget with **Sair** (quit) in the tray and run `.\capybara.cmd` in a new terminal.
 - **The percentage differs from Claude's:** it is the previous reading. It updates in a few minutes.
 - **The account shows up as token morto (dead token):** sign in to it in Claude Code (`/login`) and click **Adicionar a conta logada agora**. The nickname and the place in the list stay.
 - **Automatic switching does not switch:** the **atividade** (activity) line says why. Usually the other accounts are close to the limit too, or were taken out of rotation.
@@ -628,7 +628,7 @@ Still stuck? The box icon has **diagnóstico e manutenção**, with **Erros do w
 ## Update and remove
 **The widget:** close it with **Sair** (quit) in the tray and run `.\capybara.cmd`. It downloads the new version before opening. The desktop shortcut only opens the widget; it does not update it. If you installed it with `--build`, use `.\capybara.cmd --build`: otherwise the shortcut and Windows startup keep opening the old program. If the widget does not open after that, delete the `widget\node_modules` folder and run it again.
 
-**The skills:** `.\capybara.cmd` already downloads the new version. After it, open **skills** in the box icon and click **Instalar skills** (install skills), or run `.\skills.cmd install`. If you do not use the widget, download with `git pull --rebase --autostash`. Whatever you changed in `commands/` and `agents/` stays. With the plugin, run `/plugin marketplace update opzywl` and start another Claude Code session.
+**The skills:** `.\capybara.cmd` already downloads the new version. After it, open **skills** in the box icon and click **Instalar skills** (install skills), or run `.\skills.cmd install`. If you do not use the widget, `.\update.cmd` downloads the new version and installs the skills again. Whatever you changed in `commands/` and `agents/` stays. With the plugin, run `/plugin marketplace update opzywl` and start another Claude Code session.
 
 **The account manager:** in the capybara folder, with [automatic switching off](#automatic-switching):
 

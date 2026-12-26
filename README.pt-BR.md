@@ -601,7 +601,7 @@ Use só contas suas e veja o que os termos da Anthropic dizem para o seu plano.
 - **O `npm install` falha:** confira a versão com `node --version`. Precisa ser 22.12 ou mais nova.
 - **Aparece "Sem conta configurada":** ainda falta guardar a primeira conta. É o passo 1 dos [primeiros passos](#primeiros-passos).
 - **Fica em "Esperando a primeira leitura":** o [selo](#contas) ao lado do nome da conta diz o que houve.
-- **O widget diz "Gerenciador de contas não encontrado nesta máquina", o terminal diz "No module named claude_swap" ou o `capybara.cmd` diz que a instalação do cswap falhou:** falta o Python, ele foi instalado depois do capybara ou é mais antigo que o 3.12. Confira com `python --version` e, se precisar, rode `winget install Python.Python.3.13`. Depois feche o widget pelo **Sair** da bandeja e rode `.\capybara.cmd` em um terminal novo.
+- **O widget diz "Gerenciador de contas não encontrado nesta máquina", o terminal diz "No module named claude_swap" ou o `capybara.cmd` diz "Nao achei o Python 3.12 ou mais novo" ou que a instalação do cswap falhou:** falta o Python, ele foi instalado depois do capybara ou é mais antigo que o 3.12. Confira com `python --version` e, se precisar, rode `winget install Python.Python.3.13`. Depois feche o widget pelo **Sair** da bandeja e rode `.\capybara.cmd` em um terminal novo.
 - **A porcentagem está diferente da do Claude:** é a leitura anterior. Ela se atualiza em alguns minutos.
 - **A conta aparece como token morto:** entre com ela no Claude Code (`/login`) e clique em **Adicionar a conta logada agora**. O apelido e o lugar na lista continuam.
 - **A troca automática não troca:** a linha **atividade** diz o motivo. Em geral as outras contas também estão perto do limite, ou foram tiradas da rotação.
@@ -626,7 +626,7 @@ Não achou? O ícone da caixa tem **diagnóstico e manutenção**, com **Erros d
 ## Atualizar e remover
 **O widget:** feche pelo **Sair** da bandeja e rode `.\capybara.cmd`. Ele baixa a versão nova antes de abrir. O atalho da área de trabalho só abre, não atualiza. Se você instalou com `--build`, use `.\capybara.cmd --build`: sem isso, o atalho e o início do Windows continuam abrindo o programa antigo. Se o widget não abrir depois disso, apague a pasta `widget\node_modules` e rode de novo.
 
-**As skills:** o `.\capybara.cmd` já baixa a versão nova. Depois dele, abra **skills** no ícone da caixa e clique em **Instalar skills**, ou rode `.\skills.cmd install`. Se você não usa o widget, baixe com `git pull --rebase --autostash`. O que você mudou em `commands/` e `agents/` continua lá. Com o plugin, rode `/plugin marketplace update opzywl` e abra outra sessão do Claude Code.
+**As skills:** o `.\capybara.cmd` já baixa a versão nova. Depois dele, abra **skills** no ícone da caixa e clique em **Instalar skills**, ou rode `.\skills.cmd install`. Se você não usa o widget, o `.\update.cmd` baixa a versão nova e instala as skills de novo. O que você mudou em `commands/` e `agents/` continua lá. Com o plugin, rode `/plugin marketplace update opzywl` e abra outra sessão do Claude Code.
 
 **O gerenciador de contas:** na pasta do capybara, com a [troca automática desligada](#troca-automática):
 
