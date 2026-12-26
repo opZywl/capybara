@@ -50,13 +50,17 @@ function ConvertTo-Dicionario($value) {
     return $value
 }
 
-# Devolve $null quando o arquivo existe e nao da para ler. Gravar por cima apagaria tudo o que esta nele
+# Devolve $null quando o arquivo existe e nao da para ler. Gravar por cima apagaria tudo o que esta nele.
+# O PowerShell 7 le JSON com comentario, e os comentarios sumiriam na gravacao: la quem decide e o JsonDocument
 function Read-Config($path) {
     if (-not (Test-Path -LiteralPath $path)) { return [ordered]@{} }
     $raw = [System.IO.File]::ReadAllText($path)
     if (-not $raw.Trim()) { return [ordered]@{} }
     $obj = $null
-    try { $obj = ConvertFrom-Json -InputObject $raw } catch {}
+    try {
+        if ('System.Text.Json.JsonDocument' -as [type]) { [System.Text.Json.JsonDocument]::Parse($raw, [System.Text.Json.JsonDocumentOptions]::new()).Dispose() }
+        $obj = ConvertFrom-Json -InputObject $raw
+    } catch {}
     if ($obj -isnot [System.Management.Automation.PSCustomObject]) {
         Write-Warn "Nao consegui ler $path (comentario, virgula sobrando ou arquivo cortado). Ele ficou como estava."
         return $null
