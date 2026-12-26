@@ -112,6 +112,7 @@ const FAKE_REPOS = [
   { nome: 'projeto-tres', dir: 'C:\\repos\\projeto-tres', ramo: 'main', mudancas: 5, atras: 0, frente: 1, upstream: 'origin/main', erro: null },
   { nome: 'projeto-quatro', dir: 'C:\\repos\\projeto-quatro', ramo: 'main', mudancas: 0, atras: 0, frente: 0, upstream: 'origin/main', erro: null },
   { nome: 'projeto-cinco', dir: 'C:\\repos\\projeto-cinco', ramo: 'main', mudancas: 0, atras: 0, frente: 0, upstream: null, erro: 'sem remoto' },
+  { nome: 'projeto-seis', dir: 'C:\\repos\\projeto-seis', ramo: '<img/src=x/onerror=window.invadiu=1>', mudancas: 0, atras: 0, frente: 0, upstream: 'origin/main', erro: null, semResposta: true },
 ]
 let varreduraLenta = null
 ipcMain.handle('git-action', async (_e, action, payload) => {
@@ -171,8 +172,10 @@ app.whenReady().then(async () => {
     },
   })
 
+  const recusados = []
   win.webContents.on('console-message', (e) => {
     if (/Uncaught/.test(e.message)) results.push(`FALHOU  erro no renderer: ${e.message}`)
+    if (/Content Security Policy/.test(e.message)) recusados.push(e.message)
   })
 
   await win.loadFile(path.join(ROOT, 'renderer', 'index.html'))
@@ -847,6 +850,32 @@ app.whenReady().then(async () => {
        document.querySelectorAll('#git-lista .git-row').length === 1 &&
        document.querySelector('#git-lista .git-row').textContent.includes('projeto-cinco')`,
     ),
+  )
+  check(
+    'projeto que nao respondeu fica fora dos em dia, no grupo dele',
+    await js(
+      `(() => {
+         const chips = [...document.querySelectorAll('.git-chip')]
+         const mudos = chips.find(c => c.textContent.includes('sem resposta'))
+         const contagem = chips.some(c => c.textContent === '1em dia') && mudos.textContent === '1sem resposta'
+         mudos.click()
+         const linhas = [...document.querySelectorAll('#git-lista .git-row')]
+         return contagem && linhas.length === 1 && linhas[0].querySelector('.git-tag').textContent === 'sem resposta'
+       })()`,
+    ),
+  )
+  check(
+    'nome de branch com HTML aparece como texto e nao vira elemento',
+    await js(
+      `document.querySelector('#git-lista .git-ramo').textContent === '<img/src=x/onerror=window.invadiu=1>' &&
+       !document.querySelector('#git-lista img')`,
+    ),
+  )
+  await js(`document.body.insertAdjacentHTML('beforeend', '<img id="intruso" src="x" onerror="window.invadiu = 1">'); true`)
+  await new Promise((r) => setTimeout(r, 300))
+  check(
+    'a pagina recusa script embutido no HTML',
+    await js(`document.getElementById('intruso').remove(); window.invadiu === undefined`),
   )
   check(
     'clicar num projeto pede o pull dele',
@@ -1689,6 +1718,8 @@ app.whenReady().then(async () => {
     await waitFor(async () => contaChamadas(swapCalls, 'state') > estadosEscondida, 1500),
   )
   check('ao reaparecer trabalhando, o laco das moedas volta', await waitFor(async () => js(`eating && eatTimer !== null`)))
+
+  check(`so o script de mentira esbarrou na regra de seguranca da pagina (${recusados.length} recusa)`, recusados.length === 1)
 
   console.log('\n' + results.join('\n'))
   const failed = results.filter((r) => r.startsWith('FALHOU')).length

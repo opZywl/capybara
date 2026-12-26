@@ -1,5 +1,7 @@
 const SVGNS = 'http://www.w3.org/2000/svg'
 const el = (id) => document.getElementById(id)
+// Nome de branch, de pasta e apelido vem de fora: entram na tela como texto.
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 // Claude pixel-art sprite
 const SPRITE = [
@@ -647,7 +649,7 @@ function renderModels(list) {
     const row = document.createElement('div')
     row.className = 'mrow'
     row.innerHTML =
-      `<span class="mname">${m.label}</span>` +
+      `<span class="mname">${esc(m.label)}</span>` +
       `<span class="mbar"><i style="width:${(m.tokens / max) * 100}%"></i></span>` +
       `<span class="mval">${m.tokens ? fmtTokens(m.tokens) : '—'}</span>` +
       (lim != null ? `<span class="mlim${lim >= 80 ? ' high' : ''}">${lim}%</span>` : '<span class="mlim"></span>')
@@ -692,7 +694,7 @@ const SAUDE = {
 function seloSaude(a) {
   const s = SAUDE[a.saude]
   if (!s) return ''
-  return `<span class="saude ${s.classe}" title="${(a.saudeTexto || '').replace(/"/g, '')}">${s.curto}</span>`
+  return `<span class="saude ${s.classe}" title="${esc(a.saudeTexto)}">${s.curto}</span>`
 }
 function pctCell(w) {
   if (!w) return '<span class="acs-pct off">—</span>'
@@ -705,7 +707,7 @@ function metricaHtml(rotulo, w, destaque) {
   const falta = w && w.resetMs != null && w.resetMs < 24 * 3600000 ? fmtReset(w.resetMs) : null
   return (
     `<div class="acs-m${destaque ? ' modelo' : ''}">` +
-    `<span class="acs-lbl">${rotulo}</span>` +
+    `<span class="acs-lbl">${esc(rotulo)}</span>` +
     `<span class="acs-bar"><i style="width:${pct != null ? Math.min(100, pct) : 0}%"></i></span>` +
     (pct != null
       ? `<span class="acs-pct${pct >= 80 ? ' high' : ''}">${pct}%</span>`
@@ -798,8 +800,8 @@ function renderAccounts(d) {
     item.innerHTML =
       `<div class="acs-row">` +
       `<span class="acs-dot"></span>` +
-      `<span class="acs-name">${name}</span>` +
-      (a.plano ? `<span class="plan-badge">${a.plano}</span>` : '') +
+      `<span class="acs-name">${esc(name)}</span>` +
+      (a.plano ? `<span class="plan-badge">${esc(a.plano)}</span>` : '') +
       seloSaude(a) +
       `</div>` +
       metricaHtml('5h', a.five) +
@@ -852,7 +854,7 @@ function renderLog(linhas) {
         `<div class="log-linha ${l.nivel === 'ERROR' ? 'erro' : l.nivel === 'WARNING' ? 'aviso' : ''}${
           l.daqui ? ' daqui' : ''
         }">` +
-        `<span class="log-hora">${l.dia ? `${l.dia} ` : ''}${l.hora || ''}</span><span class="log-txt">${l.texto}</span></div>`,
+        `<span class="log-hora">${esc(l.dia ? `${l.dia} ` : '')}${esc(l.hora)}</span><span class="log-txt">${esc(l.texto)}</span></div>`,
     )
     .join('')
   box.scrollTop = box.scrollHeight
@@ -964,8 +966,8 @@ function mostraSaida(texto, payload) {
     lista.innerHTML = skills
       .map(
         (s) =>
-          `<div class="capy-skill"><div class="capy-skill-nome">${s.nome.replace(/^capybara-/, '')}</div>` +
-          `<div class="capy-skill-desc">${s.desc}</div></div>`,
+          `<div class="capy-skill"><div class="capy-skill-nome">${esc(s.nome.replace(/^capybara-/, ''))}</div>` +
+          `<div class="capy-skill-desc">${esc(s.desc)}</div></div>`,
       )
       .join('')
     lista.hidden = false
@@ -998,7 +1000,7 @@ function renderCapyRaizes() {
   const todas = [...capyRaizes.scan.map((p) => ['raiz', p]), ...capyRaizes.extras.map((p) => ['extra', p])]
   el('capy-n-pastas').textContent = todas.length ? `${todas.length} ›` : '›'
   box.innerHTML = todas.length
-    ? todas.map(([tipo, p]) => `<div class="swm"><span class="swm-dir">${p}</span><span class="git-tag">${tipo}</span></div>`).join('')
+    ? todas.map(([tipo, p]) => `<div class="swm"><span class="swm-dir">${esc(p)}</span><span class="git-tag">${tipo}</span></div>`).join('')
     : '<div class="set-hint set-hint-left">Nenhuma pasta configurada: o sync usa a pasta que contém o repositório.</div>'
 }
 function openCapy() {
@@ -1125,12 +1127,13 @@ function renderGit() {
     row.className = 'git-row'
     row.title = `${r.dir}\n${r.upstream || 'sem upstream'}`
     row.innerHTML =
-      `<span class="git-nome">${r.nome}</span>` +
-      `<span class="git-ramo">${r.ramo}</span>` +
+      `<span class="git-nome">${esc(r.nome)}</span>` +
+      `<span class="git-ramo">${esc(r.ramo)}</span>` +
       (r.atras ? `<span class="git-tag atras">↓${r.atras}</span>` : '') +
       (r.frente ? `<span class="git-tag frente">↑${r.frente}</span>` : '') +
       (r.mudancas ? `<span class="git-tag">●${r.mudancas}</span>` : '') +
-      (r.erro ? `<span class="git-tag">${r.erro}</span>` : '')
+      (r.semResposta ? '<span class="git-tag">sem resposta</span>' : '') +
+      (r.erro ? `<span class="git-tag">${esc(r.erro)}</span>` : '')
     row.addEventListener('click', () => gitCall('pull', { dir: r.dir }))
     box.appendChild(row)
   }
@@ -1251,8 +1254,8 @@ function accountRow(a, cls) {
   row.innerHTML =
     `<span class="acs-dot"></span>` +
     `<span class="swa-num">${a.number}</span>` +
-    `<span class="swa-name">${name}</span>` +
-    (a.plano ? `<span class="plan-badge">${a.plano}</span>` : '') +
+    `<span class="swa-name">${esc(name)}</span>` +
+    (a.plano ? `<span class="plan-badge">${esc(a.plano)}</span>` : '') +
     seloSaude(a) +
     `<span class="swa-pct">${five} · ${seven}</span>`
   row.title = `${a.email}${a.org ? ` · ${a.org}` : ''}${a.disabled ? ' · fora da rotação' : ''}`
@@ -1305,8 +1308,8 @@ function renderAquecimento() {
       const estado = curso || (c.falha ? 'sem acesso' : c.fria ? 'fria' : 'no ar')
       const cls = curso ? ' aq-curso' : c.falha ? ' aq-erro' : c.fria ? ' aq-fria' : ' aq-ok'
       const dir = curso ? '…' : c.falha ? fmtQuando(c.falha.quando) : c.fria ? 'parada' : fmtQuando(c.quandoIso)
-      const tip = c.falha && c.falha.motivo ? ` title="${c.falha.motivo.replace(/"/g, '&quot;')}"` : ''
-      return `<div class="aq-row${cls}" data-n="${c.numero}"${tip}><span class="aq-nome">${c.rotulo}</span><span class="aq-estado">${estado}</span><span class="aq-dir">${dir}</span></div>`
+      const tip = c.falha && c.falha.motivo ? ` title="${esc(c.falha.motivo)}"` : ''
+      return `<div class="aq-row${cls}" data-n="${c.numero}"${tip}><span class="aq-nome">${esc(c.rotulo)}</span><span class="aq-estado">${estado}</span><span class="aq-dir">${dir}</span></div>`
     })
     .join('')
   el('sw-n-aquecer').textContent = st.frias ? `${st.frias} fria${st.frias > 1 ? 's' : ''} ›` : 'no ar ›'
@@ -1473,7 +1476,7 @@ function renderPadroes() {
     const valor = v.value === null || v.value === '' ? '—' : String(v.value)
     row.innerHTML =
       `<span class="swp-nome">${rotulo}</span>` +
-      `<span class="swp-val">${valor}</span>` +
+      `<span class="swp-val">${esc(valor)}</span>` +
       `<span class="swp-tag">${v.isSet ? 'seu' : 'padrão'}</span>`
     if (v.isSet) {
       const b = document.createElement('button')
@@ -1508,7 +1511,7 @@ function renderSwapMappings() {
   for (const m of list) {
     const row = document.createElement('div')
     row.className = 'swm'
-    row.innerHTML = `<span class="swm-dir">${m.dir}</span><span class="swm-mail">${m.email}</span>`
+    row.innerHTML = `<span class="swm-dir">${esc(m.dir)}</span><span class="swm-mail">${esc(m.email)}</span>`
     const btn = document.createElement('button')
     btn.textContent = 'remover'
     btn.addEventListener('click', () => swapCall('unmap', { dir: m.dir }))
