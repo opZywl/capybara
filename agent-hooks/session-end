@@ -11,8 +11,8 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 LOG_DIR="${REPO_ROOT}/logs"
 mkdir -p "${LOG_DIR}"
 
-# Detecta plataforma e usa o script certo.
-if [[ "${OS:-}" == "Windows_NT" ]] || command -v cmd.exe >/dev/null 2>&1; then
+# No WSL o cmd.exe tambem responde, mas a pasta e a memoria sao as do Linux
+if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* || "${OS:-}" == "Windows_NT" ]]; then
   if [[ -f "${REPO_ROOT}/sync.cmd" ]]; then
     "${REPO_ROOT}/sync.cmd" --background >> "${LOG_DIR}/session-end.log" 2>&1 &
   fi
