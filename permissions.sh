@@ -55,14 +55,15 @@ if acao == 'status':
     print(f"  defaultMode: {permissoes.get('defaultMode', 'default (pede aprovacao)')}")
     print(f"  allow rules: {len(permissoes.get('allow') or [])}")
 elif acao in ('grant-all', 'revoke'):
+    tudo = ['Bash(*)', 'Edit(*)', 'Write(*)', 'Read(*)', 'Glob(*)', 'Grep(*)', 'WebFetch(*)', 'WebSearch(*)',
+            'TodoWrite(*)', 'Skill(*)', 'Agent(*)', 'NotebookEdit(*)', 'PowerShell(*)']
     if acao == 'grant-all':
-        tudo = ['Bash(*)', 'Edit(*)', 'Write(*)', 'Read(*)', 'Glob(*)', 'Grep(*)', 'WebFetch(*)', 'WebSearch(*)',
-                'TodoWrite(*)', 'Skill(*)', 'Agent(*)', 'NotebookEdit(*)', 'PowerShell(*)']
         permissoes['defaultMode'] = 'bypassPermissions'
         permissoes['allow'] = list(dict.fromkeys((permissoes.get('allow') or []) + tudo))
         permissoes.setdefault('deny', [])
     else:
         permissoes['defaultMode'] = 'default'
+        permissoes['allow'] = [r for r in permissoes.get('allow') or [] if r not in tudo]
     cfg['permissions'] = permissoes
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     with open(caminho, 'w', encoding='utf-8') as f:

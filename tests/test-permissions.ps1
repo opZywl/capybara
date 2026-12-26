@@ -58,7 +58,7 @@ try {
 
     $r = Invoke-Permissions 'revoke'
     $d = Get-Texto $claude | ConvertFrom-Json
-    Check "revoke volta a pedir aprovacao (ec $($r.Ec))" ($r.Ec -eq 0 -and $d.permissions.defaultMode -eq 'default' -and $d.hooks.SessionStart[0].hooks -is [array])
+    Check "revoke volta a pedir aprovacao (ec $($r.Ec))" ($r.Ec -eq 0 -and $d.permissions.defaultMode -eq 'default' -and (@($d.permissions.allow) -join ',') -eq 'Bash(git:*)' -and $d.hooks.SessionStart[0].hooks -is [array])
 
     Set-Texto $claude $comComentario
     $antes = @(Get-ChildItem $base -Recurse -File -Force).Count

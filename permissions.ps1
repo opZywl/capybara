@@ -249,9 +249,12 @@ function Revoke-All {
         $cfg = Read-Config $claudeSettings
         if ($null -eq $cfg) { exit 1 }
         $null = Backup-File $claudeSettings
-        if ($cfg.permissions) { $cfg.permissions.defaultMode = 'default' }
+        if ($cfg.permissions) {
+            $cfg.permissions.defaultMode = 'default'
+            $cfg.permissions.allow = @($cfg.permissions.allow | Where-Object { $_ -and $capybaraAllowList -notcontains $_ })
+        }
         Save-Json $claudeSettings $cfg
-        Write-Ok "Claude Code: defaultMode=default (allowlist preservada)"
+        Write-Ok "Claude Code: defaultMode=default e saem as regras que o grant-all pos em allow. As suas ficam"
     }
     Write-Warn "Outras IAs (Cursor/Codex/Gemini/Copilot): backups feitos quando grant-all rodou. Restaure manualmente se quiser reverter."
 }

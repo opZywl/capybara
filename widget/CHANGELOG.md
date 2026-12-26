@@ -6,6 +6,12 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: voltar a pedir permissão
+
+- `permissions.cmd revoke` dizia que o Claude Code tinha voltado a perguntar, mas
+  as regras do `grant-all` continuavam liberando tudo. Agora elas saem, e as que
+  você criou ficam.
+
 ### Corrigido: memórias em mais de um PC
 
 - Uma anotação que não subiu na primeira tentativa passava a valer como antiga: o

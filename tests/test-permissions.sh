@@ -32,7 +32,7 @@ check "grant-all desliga os pedidos (ec $EC)" confere "d['permissions']['default
 check 'e o resto do arquivo continua igual' confere "$HOOKS"
 check 'com uma copia do arquivo de antes' test -n "$(grep -l '"allow": \["Bash(git:\*)"\]' "$FHOME"/.claude/settings.json.bak-*)"
 permissoes revoke
-check "revoke volta a pedir (ec $EC)" confere "d['permissions']['defaultMode'] == 'default' and $HOOKS"
+check "revoke volta a pedir (ec $EC)" confere "d['permissions']['defaultMode'] == 'default' and not [r for r in d['permissions']['allow'] if r.endswith('(*)')] and $HOOKS"
 
 rm "$FHOME"/.claude/settings.json.bak-*
 printf '{\n  // comentario meu\n  "model": "opus"\n}\n' > "$SETTINGS"
