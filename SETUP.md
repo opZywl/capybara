@@ -212,7 +212,7 @@ Adiciona em `~/.claude/settings.json`:
       {
         "matcher": ".*",
         "hooks": [
-          { "type": "command", "command": "cd \"C:/<pasta>/capybara\" && cmd.exe //d //c \".\\sync.cmd\" --background", "timeout": 15 }
+          { "type": "command", "command": "cd \"C:/<pasta>/capybara\" && MSYS_NO_PATHCONV=1 cmd.exe /d /c \".\\sync.cmd\" --background", "timeout": 15 }
         ]
       }
     ]

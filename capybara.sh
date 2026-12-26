@@ -6,7 +6,7 @@ set -u
 cd "$(dirname "$0")" || exit 1
 
 case "${OSTYPE:-}" in
-  msys* | cygwin*) exec cmd.exe //c '.\capybara.cmd' "$@" ;;
+  msys* | cygwin*) exec env -u MSYS_NO_PATHCONV cmd.exe //c '.\capybara.cmd' "$@" ;;
 esac
 
 ajuda() {
