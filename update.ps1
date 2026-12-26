@@ -1,18 +1,9 @@
-# update.ps1 - Self-update: traz mudancas de outra maquina + reaplica setup + sincroniza.
-#
-# Cenario: voce trabalhou na PC-A, pushou. Agora na PC-B quer pegar tudo
-# e garantir que setup local esta atualizado.
-#
-# Sequencia:
-#   1. git status check (precisa estar limpo)
-#   2. git pull --rebase origin main (capybara e, se as memorias estiverem ligadas, capybara-memory)
-#   3. setup.ps1 (re-restaura memoria + skills/agents/commands se mudou no backup)
-#   4. sync.ps1 (manda pra cima qualquer memoria local nova)
-#   5. status.ps1 (confere)
+# update.ps1 - Baixa a versao nova do capybara, envia o que voce mudou neste PC, traz o que veio do outro e reinstala as skills
 #
 # Flags:
-#   --force-clean   roda mesmo com dirty working tree (perde mudancas nao commitadas)
-#   --no-setup      pula passo 3 (so pull + sync)
+#   --so-baixar     so baixa a versao nova (e o que o capybara.cmd usa)
+#   --no-setup      baixa e envia, sem trazer nem reinstalar
+#   --force-clean   joga fora o que voce mudou nesta pasta antes de baixar
 
 $ErrorActionPreference = 'Stop'
 
@@ -20,83 +11,102 @@ $repoRoot = $PSScriptRoot
 if (-not $repoRoot) { $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
 . "$repoRoot\lib-paths.ps1"
 
-$forceClean = $args -contains '--force-clean'
-$noSetup = $args -contains '--no-setup'
+$soBaixar = $args -contains '--so-baixar'
+$semSetup = $args -contains '--no-setup'
+$limpa = $args -contains '--force-clean'
 
-Push-Location $repoRoot
-try {
-    Write-Host "=== 1/5 verificando working tree ===" -ForegroundColor Cyan
-    $prev = $ErrorActionPreference
+function Invoke-Git {
     $ErrorActionPreference = 'Continue'
-    $dirty = & git status --porcelain 2>&1
-    $ErrorActionPreference = $prev
-    if ($dirty -and -not $forceClean) {
-        Write-Host "Working tree dirty:" -ForegroundColor Red
-        $dirty -split "`n" | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
-        Write-Host ""
-        Write-Host "Commit ou stash antes, ou use --force-clean (perde mudancas)." -ForegroundColor Yellow
-        exit 1
-    }
-    if ($dirty -and $forceClean) {
-        Write-Host "AVISO: descartando mudancas nao commitadas (--force-clean)" -ForegroundColor Yellow
-        & git reset --hard HEAD 2>&1 | Out-Null
-        & git clean -fd 2>&1 | Out-Null
-    }
-    Write-Host "OK" -ForegroundColor Green
-    Write-Host ""
+    $saida = & git -C $repoRoot @args 2>&1
+    $script:gitEc = $LASTEXITCODE
+    return @($saida | ForEach-Object { "$_" })
+}
 
-    Write-Host "=== 2/5 git pull --rebase ===" -ForegroundColor Cyan
-    $ErrorActionPreference = 'Continue'
-    $pullOut = & git pull --rebase origin main 2>&1
-    $pullEC = $LASTEXITCODE
-    $ErrorActionPreference = $prev
-    if ($pullEC -ne 0) {
-        Write-Host "Pull falhou:" -ForegroundColor Red
-        $pullOut | ForEach-Object { Write-Host "  $_" }
-        Write-Host "Resolva manualmente e re-rode." -ForegroundColor Yellow
-        exit 1
-    }
-    $pullOut | ForEach-Object { Write-Host "  $_" }
-    if (-not (Get-MemoriaBloqueio $repoRoot)) {
-        $memRepo = Get-MemoryRepo $repoRoot
-        $ErrorActionPreference = 'Continue'
-        $memOut = & git -C $memRepo pull --rebase --autostash origin main 2>&1
-        $memOk = ($LASTEXITCODE -eq 0) -and -not (& git -C $memRepo ls-files --unmerged 2>$null)
-        if (-not $memOk) { $null = & git -C $memRepo rebase --abort 2>&1 }
-        $ErrorActionPreference = $prev
-        $memOut | ForEach-Object { Write-Host "  [memorias] $_" }
-        if (-not $memOk) {
-            Write-Host "  [memorias] nao deu pra juntar com o GitHub direto. O sync resolve antes do setup:" -ForegroundColor Yellow
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot "sync.ps1")
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "O sync tambem falhou. Parei antes do setup, pra nao restaurar memoria pela metade." -ForegroundColor Red
-                exit 1
-            }
-        }
-    }
-    Write-Host ""
+function Invoke-Capybara([string]$script) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot $script) | Out-Host
+    return $LASTEXITCODE
+}
 
-    if (-not $noSetup) {
-        Write-Host "=== 3/5 setup (restaura memoria local + skills/agents/commands) ===" -ForegroundColor Cyan
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot "setup.ps1")
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "setup falhou" -ForegroundColor Red
-            exit 1
+function Test-RebaseParado {
+    return @('rebase-merge', 'rebase-apply' | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot ".git\$_") }).Count -gt 0
+}
+
+function Update-Pasta {
+    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot '.git'))) {
+        Write-Host 'Esta pasta nao veio de um git clone, entao nao da para baixar a versao nova por aqui.' -ForegroundColor Yellow
+        return $false
+    }
+    if (Test-RebaseParado) {
+        Write-Host 'Ha um git rebase parado nesta pasta. Termine com git rebase --continue ou desfaca com git rebase --abort, e rode de novo.' -ForegroundColor Yellow
+        return $false
+    }
+    if ($limpa -and (Invoke-Git status --porcelain)) {
+        Write-Host 'Jogando fora o que voce mudou nesta pasta (--force-clean).' -ForegroundColor Yellow
+        $null = Invoke-Git reset --hard HEAD
+        $null = Invoke-Git clean -fd
+    }
+    $antes = "$(Invoke-Git rev-parse HEAD)"
+    $saida = Invoke-Git pull --rebase --autostash origin main
+    if ($gitEc -ne 0) {
+        if (Test-RebaseParado) {
+            $null = Invoke-Git rebase --abort
+            Write-Host 'A versao nova mexe nas mesmas linhas que os commits que voce fez nesta pasta. Deixei tudo como estava.' -ForegroundColor Yellow
+            Write-Host 'Para juntar os dois na mao: git pull --rebase origin main' -ForegroundColor Yellow
+        } else {
+            Write-Host 'Nao deu para baixar a versao nova:' -ForegroundColor Yellow
+            $saida | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" }
         }
-        Write-Host ""
+        return $false
+    }
+    if (Invoke-Git ls-files --unmerged) {
+        if (-not (Invoke-Git stash list)) {
+            Write-Host 'A versao nova brigou com o que voce mudou nesta pasta. Resolva os arquivos marcados no git status e rode de novo.' -ForegroundColor Yellow
+            return $false
+        }
+        $null = Invoke-Git reset --hard HEAD
+        Write-Host 'A versao nova mexe nas mesmas linhas que voce mudou nesta pasta. Fiquei com a nova e guardei a sua.' -ForegroundColor Yellow
+        Write-Host 'Para ver a sua: git stash show -p' -ForegroundColor Yellow
+    }
+    $novidades = @(Invoke-Git log --format=%s --no-merges "$antes..FETCH_HEAD")
+    if ($novidades.Count -eq 0) {
+        Write-Host 'Voce ja esta na versao mais nova.' -ForegroundColor Green
     } else {
-        Write-Host "=== 3/5 setup (pulado por --no-setup) ===" -ForegroundColor Yellow
-        Write-Host ""
+        Write-Host 'Versao nova baixada. O que mudou:' -ForegroundColor Green
+        $novidades | Select-Object -First 8 | ForEach-Object { Write-Host "  - $_" }
+        if ($novidades.Count -gt 8) { Write-Host '  - e mais. Para ver tudo: git log' }
     }
+    return $true
+}
 
-    Write-Host "=== 4/5 sync (manda mudancas locais novas) ===" -ForegroundColor Cyan
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot "sync.ps1")
-    Write-Host ""
+if ($soBaixar) { exit [int](-not (Update-Pasta)) }
 
-    Write-Host "=== 5/5 status ===" -ForegroundColor Cyan
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot "status.ps1")
+Write-Host '=== 1/4 Baixando a versao nova ===' -ForegroundColor Cyan
+if (-not (Update-Pasta)) { exit 1 }
 
-    Write-Host ""
-    Write-Host "Update completo." -ForegroundColor Green
-    exit 0
-} finally { Pop-Location }
+Write-Host ''
+Write-Host '=== 2/4 Enviando o que mudou neste PC ===' -ForegroundColor Cyan
+$bloqueio = Get-MemoriaBloqueio $repoRoot
+if ($bloqueio) {
+    Write-Host "Nada enviado: $bloqueio" -ForegroundColor Yellow
+} elseif ((Invoke-Capybara 'sync.ps1') -ne 0) {
+    Write-Host 'O envio falhou. Parei antes do setup, pra nao restaurar memoria pela metade.' -ForegroundColor Red
+    exit 1
+}
+
+Write-Host ''
+if ($semSetup) {
+    Write-Host '=== 3/4 Trazer e reinstalar: pulado por --no-setup ===' -ForegroundColor Yellow
+} else {
+    Write-Host '=== 3/4 Trazendo o que veio de outro PC e reinstalando as skills ===' -ForegroundColor Cyan
+    if ((Invoke-Capybara 'setup.ps1') -ne 0) {
+        Write-Host 'O setup falhou.' -ForegroundColor Red
+        exit 1
+    }
+}
+
+Write-Host ''
+Write-Host '=== 4/4 Como ficou ===' -ForegroundColor Cyan
+$null = Invoke-Capybara 'status.ps1'
+Write-Host ''
+Write-Host 'Pronto.' -ForegroundColor Green
+exit 0
