@@ -30,12 +30,14 @@ fi
 ENC="$(encode_name "$LOCAL")"
 SRC_MEM="${HOME}/.claude/projects/${ENC}/memory"
 
+lista() { [[ -d "$1" ]] && (cd "$1" && find . -type f | LC_ALL=C sort | sed 's#^\./#  #'); }
+
 if [[ $# -eq 1 ]]; then
     echo "Memorias em backup ($BP/memory/):"
-    [[ -d "${BP}/memory" ]] && ls -1 "${BP}/memory" 2>/dev/null | sed 's/^/  /'
+    lista "${BP}/memory"
     echo
     echo "Memorias em source ($SRC_MEM/):"
-    [[ -d "$SRC_MEM" ]] && ls -1 "$SRC_MEM" 2>/dev/null | sed 's/^/  /'
+    lista "$SRC_MEM"
     exit 0
 fi
 

@@ -34,16 +34,16 @@ if (-not $srcPath) {
 $encoded = Get-CodigoDaPasta $srcPath
 $srcMem = Join-Path $env:USERPROFILE ".claude\projects\$encoded\memory"
 
+function Show-Arquivos([string]$pasta) {
+    Get-ChildItem -LiteralPath $pasta -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName.Substring($pasta.Length + 1))" }
+}
+
 if ($args.Count -eq 1) {
     Write-Host "Memorias em $bp\memory\:" -ForegroundColor Cyan
-    if (Test-Path (Join-Path $bp "memory")) {
-        Get-ChildItem (Join-Path $bp "memory") -File | ForEach-Object { Write-Host "  $($_.Name)" }
-    }
+    Show-Arquivos (Join-Path $bp "memory")
     Write-Host ""
     Write-Host "Memorias em $srcMem\ (source):" -ForegroundColor Cyan
-    if (Test-Path $srcMem) {
-        Get-ChildItem $srcMem -File | ForEach-Object { Write-Host "  $($_.Name)" }
-    }
+    Show-Arquivos $srcMem
     exit 0
 }
 

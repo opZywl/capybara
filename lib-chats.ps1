@@ -3,8 +3,9 @@
 #
 # Os chats ficam soltos na RAIZ de ~/.claude/projects/<encoded>/ (fora de memory/).
 # Backup:  copia cada .jsonl -> backups/projects/<proj>/chats/<sessao>.jsonl (raw).
-#          Upsert por hash (copia se faltando ou mudou); NUNCA deleta - preserva
-#          sessoes que o Claude Code ja limpou local.
+#          Uma conversa so cresce, entao copia se faltar ou se a daqui for maior: um PC
+#          com a versao curta nao passa por cima. NUNCA deleta - preserva sessoes que o
+#          Claude Code ja limpou local.
 # Restore: copia backups/projects/<proj>/chats/*.jsonl -> ~/.claude/projects/<encoded-local>/
 #          (add-only, nunca sobrescreve).
 #
@@ -28,9 +29,7 @@ function Backup-ProjectChats {
         $dst = Join-Path $chatsDir $f.Name
         $need = $true
         if (Test-Path $dst) {
-            $hSrc = (Get-FileHash -Algorithm SHA256 $f.FullName).Hash
-            $hDst = (Get-FileHash -Algorithm SHA256 $dst).Hash
-            if ($hSrc -eq $hDst) { $need = $false }
+            $need = $f.Length -gt (Get-Item -LiteralPath $dst).Length
         }
         if ($need) {
             if (-not $dryRun) {

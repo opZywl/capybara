@@ -97,7 +97,7 @@ sync_dir() {
     local src="$1" dst="$2" dry="$3" so_soma="${4:-0}" ignora="${5:-}" viva="${6:-}"
     local pasta="${viva}${dst#"$MEM_REPO"/}/" changes=0 existia=0 rel
     local -A daqui=() copia=()
-    [[ -d "$dst" ]] && existia=1
+    [[ "$so_soma" == "0" || -d "$dst" ]] && existia=1
     [[ "$dry" == "1" ]] || mkdir -p "$dst"
     echo "$pasta" >> "$PASTAS_VISTAS"
     le_marcas daqui "$src"
@@ -242,7 +242,7 @@ for ed in "$CLAUDE_PROJECTS"/{[A-Za-z]-,}-*/; do
     encoded="${encoded##*/}"
     src_memory="${ed}memory"
     has_memory=0
-    if [[ -d "$src_memory" && -n "$(find "$src_memory" -maxdepth 1 -type f 2>/dev/null | head -1)" ]]; then has_memory=1; fi
+    if [[ -d "$src_memory" && -n "$(find "$src_memory" -type f 2>/dev/null | head -1)" ]]; then has_memory=1; fi
 
     acha_projeto "$encoded"
     proj_name="$PROJ_NOME"
@@ -308,9 +308,9 @@ for ed in "$CLAUDE_PROJECTS"/{[A-Za-z]-,}-*/; do
         for sub in skills agents commands; do
             src_sub="${src_path}/.claude/${sub}"
             [[ -d "$src_sub" ]] || continue
-            [[ -z "$(find "$src_sub" -type f 2>/dev/null | head -1)" ]] && continue
-            if is_tracked_upstream "$src_path" ".claude/${sub}"; then continue; fi
             dst_sub="${BP_ROOT}/${proj_name}/${sub}"
+            [[ -z "$(find -H "$src_sub" -type f 2>/dev/null | head -1)" && ! -d "$dst_sub" ]] && continue
+            if is_tracked_upstream "$src_path" ".claude/${sub}"; then continue; fi
             changes="$(sync_dir "$src_sub" "$dst_sub" "$DRY_RUN" 0 "" "$viva")"
             [[ "$changes" -gt 0 ]] && UPDATED+=("${proj_name}/${sub} (${changes} arquivos)")
         done
@@ -329,7 +329,7 @@ for sub in skills agents commands; do
     src="${CLAUDE_HOME}/${sub}"
     dst="${MEM_REPO}/backups/global/${sub}"
     if [[ -d "$src" ]]; then
-        if [[ -n "$(find "$src" -type f 2>/dev/null | head -1)" ]]; then
+        if [[ -d "$dst" || -n "$(find -H "$src" -type f 2>/dev/null | head -1)" ]]; then
             changes="$(sync_dir "$src" "$dst" "$DRY_RUN")"
             [[ "$changes" -gt 0 ]] && UPDATED+=("global/${sub} (${changes} arquivos)")
         fi
@@ -339,7 +339,7 @@ for sub in skills agents commands; do
     fi
 done
 
-novos="$(LC_ALL=C comm -23 <(LC_ALL=C sort -u "$MAIS_NOVOS") <(LC_ALL=C sort -u "$EM_DIA") | wc -l | tr -d ' ')"
+novos="$(LC_ALL=C comm -23 <(grep -vxF backups/global/settings.json "$MAIS_NOVOS" | LC_ALL=C sort -u) <(LC_ALL=C sort -u "$EM_DIA") | wc -l | tr -d ' ')"
 if [[ "$novos" -gt 0 ]]; then
     [[ "$DRY_RUN" == "1" ]] || log "${novos} arquivo(s) com versao mais nova, vinda de outro PC"
     echo "[sync] ${novos} arquivo(s) mudaram em outro PC e aqui continuam na versao antiga. Para trazer: bash update.sh"
@@ -365,6 +365,12 @@ if [[ "$DRY_RUN" == "1" ]]; then
     exit 0
 fi
 
+while IFS= read -r -d '' sobra; do
+    rm -rf "$sobra"
+    git -C "$MEM_REPO" rm -q --cached -- "${sobra%/.git}" >/dev/null 2>&1 \
+        && git -C "$MEM_REPO" commit -q -m "sync: (memoria) troca o ponteiro de uma pasta clonada pelos arquivos dela" >/dev/null 2>&1
+done < <(find "${MEM_REPO}/backups" -mindepth 2 -name .git -prune -print0 2>/dev/null)
+
 if [[ ${#UPDATED[@]} -eq 0 && -n "$(git -C "$MEM_REPO" status --porcelain -- backups/ 2>/dev/null)" ]]; then
     UPDATED+=("mudancas de um envio que parou antes do commit")
 fi
@@ -381,7 +387,11 @@ echo "[sync] Atualizados:"
 for u in "${UPDATED[@]}"; do echo "  - $u"; done
 
 cd "$MEM_REPO"
-git add -- backups/ >/dev/null 2>&1 || true
+if ! erro="$(git add -- backups/ 2>&1)"; then
+    log "ERRO git add: ${erro}"
+    echo "[sync] O git add falhou, nada foi enviado: ${erro}"
+    exit 1
+fi
 if [[ -z "$(git diff --cached --name-only -- backups/)" ]]; then
     termina_envio
     log "no-op apos git add"

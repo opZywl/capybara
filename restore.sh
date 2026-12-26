@@ -20,7 +20,7 @@ fi
 if [[ "$1" == "--list" ]]; then
     for d in "$BP_ROOT"/*/; do
         name="$(basename "$d")"
-        if [[ -d "${d}memory" ]] && [[ -n "$(find "${d}memory" -maxdepth 1 -type f 2>/dev/null | head -1)" ]]; then
+        if [[ -d "${d}memory" ]] && [[ -n "$(find "${d}memory" -type f 2>/dev/null | head -1)" ]]; then
             mark="memory"
         else
             mark="      "
@@ -65,12 +65,8 @@ restore_one() {
     mkdir -p "$dst_memory"
 
     if [[ -d "${bp}/memory" ]]; then
-        count=0
-        for f in "${bp}/memory"/*; do
-            [[ -f "$f" ]] || continue
-            cp -f "$f" "$dst_memory/$(basename "$f")"
-            count=$((count + 1))
-        done
+        cp -Rf "${bp}/memory/." "$dst_memory/"
+        count="$(find "${bp}/memory" -type f | wc -l | tr -d ' ')"
         echo "  memory: $count arquivos"
     fi
 

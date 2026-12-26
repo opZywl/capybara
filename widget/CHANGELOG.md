@@ -6,6 +6,17 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Corrigido: memórias em mais de um PC
+
+- Uma anotação que não subiu na primeira tentativa passava a valer como antiga: o
+  envio seguinte pulava ela, e o `update.cmd` trocava pela versão velha.
+- Conversa guardada não volta mais para uma cópia mais curta vinda de outro PC.
+- Apagar a última skill, agente ou comando de uma pasta também tira da cópia.
+- Memória em subpasta ia para a cópia e nunca voltava. Agora volta.
+- No Linux e no macOS, skill baixada com `git clone` e pasta em link entram na
+  cópia.
+- Quando o Git recusa os arquivos, o envio avisa em vez de dizer que deu certo.
+
 ### Corrigido: atualizar projeto não passa por cima de arquivo seu
 
 - Um arquivo do `.gitignore`, como o `.env`, era trocado pelo que chegava com o

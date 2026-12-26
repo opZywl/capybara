@@ -221,8 +221,9 @@ restaurar_memorias() {
         while IFS= read -r -d '' f; do
             fname="${f##*/}"
             if [[ "$gerado" == "1" && ( "$fname" == MEMORY.md || "$fname" =~ $CONSOLIDADA ) ]]; then continue; fi
-            restaura_arquivo "$f" "${live}/${fname}" '' "${da_copia}/memory/${fname}"
-        done < <(find "${bp%/}/memory" -maxdepth 1 -type f -print0 2>/dev/null)
+            rel="${f#"${bp%/}/memory/"}"
+            restaura_arquivo "$f" "${live}/${rel}" '' "${da_copia}/memory/${rel}"
+        done < <(find "${bp%/}/memory" -type f -print0 2>/dev/null)
         if [[ "$TRAZIDOS" -gt 0 ]]; then
             echo "  Restaurado: ${live#"$HOME"/} (${TRAZIDOS} arquivos)"
             restored=$((restored + 1))

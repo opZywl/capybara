@@ -15,6 +15,7 @@ TESTS=(
     "test-sync-sh.sh"
     "test-sync-dois-pcs.sh"
     "test-dois-pcs-conteudo.sh"
+    "test-dois-pcs-casos.sh"
     "test-nomes-iguais.sh"
     "test-memoria-sh.sh"
     "test-update.sh"

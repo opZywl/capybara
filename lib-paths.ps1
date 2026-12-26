@@ -185,8 +185,7 @@ function Test-SemMudancaAqui([string]$memRepo, [string]$chave, [string]$arquivo,
     $ErrorActionPreference = 'Continue'
     $objeto = & git -C $memRepo hash-object "--path=$(Get-CopiaDaChave $chave)" -- $arquivo 2>$null
     if (-not $objeto) { return $false }
-    $null = & git -C $memRepo cat-file -e $objeto 2>$null
-    return $LASTEXITCODE -eq 0
+    return [bool](& git --literal-pathspecs -C $memRepo log -1 --format=%h "--find-object=$objeto" origin/main -- (Get-CopiaDaChave $chave) 2>$null)
 }
 
 function Test-IndiceGerado([string]$arquivo) {

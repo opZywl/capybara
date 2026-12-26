@@ -188,7 +188,7 @@ function Remove-SeMandou([string]$copia, [string]$chave, [bool]$dry) {
 }
 
 function Sync-Dir($src, $dst, [bool]$dry, [bool]$addOnly = $false, [string]$ignora = '', [string]$viva = '') {
-    $existia = Test-Path -LiteralPath $dst
+    $existia = -not $addOnly -or (Test-Path -LiteralPath $dst)
     if (-not $dry -and -not (Test-Path $dst)) { New-Item -ItemType Directory -Force -Path $dst | Out-Null }
     $changes = 0
     $pasta = "$viva$(Get-ChaveCopia $dst)/"
@@ -337,7 +337,7 @@ $encodedDirs = @(Get-ChildItem $claudeProjects -Directory -ErrorAction SilentlyC
 foreach ($ed in $encodedDirs) {
     $encoded = $ed.Name
     $srcMemory = Join-Path $ed.FullName "memory"
-    $hasMemory = (Test-Path $srcMemory) -and (@(Get-ChildItem $srcMemory -File -ErrorAction SilentlyContinue)).Count -gt 0
+    $hasMemory = @(Get-ChildItem -LiteralPath $srcMemory -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).Count -gt 0
 
     $info = Get-ProjectName -encoded $encoded -repoRoot $repoRoot -scanRoots $cfg.scan_roots
     $projName = $info.Name
@@ -403,10 +403,10 @@ foreach ($ed in $encodedDirs) {
         foreach ($sub in @('skills','agents','commands')) {
             $srcSub = Join-Path $srcPath ".claude\$sub"
             if (-not (Test-Path $srcSub)) { continue }
-            $hasFiles = @(Get-ChildItem $srcSub -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).Count
-            if ($hasFiles -eq 0) { continue }
-            if (Test-TrackedUpstream $srcPath ".claude/$sub") { continue }
             $dstSub = Join-Path $bpRoot "$projName\$sub"
+            $hasFiles = @(Get-ChildItem $srcSub -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).Count
+            if ($hasFiles -eq 0 -and -not (Test-Path -LiteralPath $dstSub)) { continue }
+            if (Test-TrackedUpstream $srcPath ".claude/$sub") { continue }
             $changes = Sync-Dir $srcSub $dstSub $dryRun $false '' $viva
             if ($changes -gt 0) { $updated += "$projName/$sub ($changes arquivos)" }
         }
@@ -418,6 +418,7 @@ if (Test-Path $claudeSettings) {
     if ((Sync-File $claudeSettings (Join-Path $memRepo "backups\global\settings.json") $dryRun) -gt 0) {
         $updated += "global/settings.json"
     }
+    $null = $maisNovos.Remove('backups/global/settings.json')
 }
 if ((Sync-File (Join-Path $claudeHome "CLAUDE.md") (Join-Path $memRepo "backups\global\CLAUDE.md") $dryRun) -gt 0) {
     $updated += "global/CLAUDE.md"
@@ -427,7 +428,7 @@ foreach ($sub in @('skills','agents','commands')) {
     $dst = Join-Path $memRepo "backups\global\$sub"
     if (Test-Path $src) {
         $hasFiles = @(Get-ChildItem $src -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).Count
-        if ($hasFiles -gt 0) {
+        if ($hasFiles -gt 0 -or (Test-Path $dst)) {
             $changes = Sync-Dir $src $dst $dryRun
             if ($changes -gt 0) { $updated += "global/$sub ($changes arquivos)" }
         }
@@ -481,7 +482,13 @@ try {
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
 
-    & git add -- backups/ 2>&1 | Out-Null
+    $addOut = & git add -- backups/ 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log "ERRO git add: $($addOut -join ' | ')"
+        Write-Host "[sync] O git add falhou, nada foi enviado:"
+        $addOut | ForEach-Object { Write-Host "  $_" }
+        exit 1
+    }
     $staged = & git diff --cached --name-only -- backups/ 2>&1
     if (-not $staged) {
         $ErrorActionPreference = $prev

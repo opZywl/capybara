@@ -25,7 +25,7 @@ $cfg = Read-SourcesConfig $repoRoot
 
 if ($args -contains '--list') {
     Get-ChildItem $bpRoot -Directory | ForEach-Object {
-        $hasMemory = (Test-Path (Join-Path $_.FullName "memory")) -and (@(Get-ChildItem (Join-Path $_.FullName "memory") -File -ErrorAction SilentlyContinue)).Count -gt 0
+        $hasMemory = @(Get-ChildItem -LiteralPath (Join-Path $_.FullName "memory") -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).Count -gt 0
         $srcFile = Join-Path $_.FullName "SOURCE.txt"
         $src = if (Test-Path $srcFile) { (Get-Content $srcFile -Raw).Trim() } else { "(sem SOURCE.txt)" }
         $memMark = if ($hasMemory) { "memory" } else { "      " }
@@ -61,12 +61,13 @@ function Restore-One($projName) {
 
     $srcMem = Join-Path $bp "memory"
     if (Test-Path $srcMem) {
-        $count = 0
-        Get-ChildItem $srcMem -File | ForEach-Object {
-            Copy-Item -Path $_.FullName -Destination (Join-Path $dstMemory $_.Name) -Force
-            $count++
+        $arquivos = @(Get-ChildItem -LiteralPath $srcMem -Recurse -File)
+        foreach ($a in $arquivos) {
+            $destino = Join-Path $dstMemory $a.FullName.Substring($srcMem.Length + 1)
+            New-Item -ItemType Directory -Force -Path (Split-Path $destino -Parent) | Out-Null
+            Copy-Item -LiteralPath $a.FullName -Destination $destino -Force
         }
-        Write-Host "  memory: $count arquivos" -ForegroundColor Green
+        Write-Host "  memory: $($arquivos.Count) arquivos" -ForegroundColor Green
     }
 
     if (Test-Path $srcPath) {

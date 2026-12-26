@@ -260,7 +260,7 @@ le_marcas() {
     while IFS= read -r linha; do
         if [[ "$linha" == \\* ]]; then printf -v linha '%b' "${linha:1}"; fi
         if [[ "${linha:66}" == "$pasta"/* ]]; then mapa["${linha:$((${#pasta} + 67))}"]="${linha:0:64}"; fi
-    done < <(find "$pasta" \( -name .staging -o -name .trash -o -name synced \) -prune -o -type f -print0 2>/dev/null | xargs -0 "${SOMA[@]}")
+    done < <(find -H "$pasta" \( -name .git -o -name .staging -o -name .trash -o -name synced \) -prune -o -type f -print0 2>/dev/null | xargs -0 "${SOMA[@]}")
     return 0
 }
 
@@ -277,7 +277,8 @@ sem_mudanca_aqui() {
         return
     fi
     copia_da_chave "$chave"
-    objeto="$(git -C "$mem" hash-object --path="$REPLY" -- "$arquivo" 2>/dev/null)" && git -C "$mem" cat-file -e "$objeto" 2>/dev/null
+    objeto="$(git -C "$mem" hash-object --path="$REPLY" -- "$arquivo" 2>/dev/null)" \
+        && [[ -n "$(git --literal-pathspecs -C "$mem" log -1 --format=%h --find-object="$objeto" origin/main -- "$REPLY" 2>/dev/null)" ]]
 }
 
 indice_gerado() {

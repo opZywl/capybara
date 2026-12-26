@@ -251,11 +251,12 @@ function Restore-Memorias {
         if (Test-Path $memBackup) {
             $liveMem = Join-Path $claudeHome "projects\$encodedProj\memory"
             $gerado = Test-IndiceGerado (Join-Path $liveMem 'MEMORY.md')
-            $memFiles = @(Get-ChildItem $memBackup -File -ErrorAction SilentlyContinue | Where-Object { -not $gerado -or ($_.Name -ne 'MEMORY.md' -and $_.Name -notmatch $consolidada) })
+            $memFiles = @(Get-ChildItem $memBackup -Recurse -File -ErrorAction SilentlyContinue | Where-Object { -not $gerado -or ($_.Name -ne 'MEMORY.md' -and $_.Name -notmatch $consolidada) })
             if ($memFiles.Count -gt 0) {
                 $restored = 0
                 foreach ($mf in $memFiles) {
-                    $restored += Restore-Arquivo $mf.FullName (Join-Path $liveMem $mf.Name) '' "$daCopia/memory/$($mf.Name)"
+                    $rel = $mf.FullName.Substring($memBackup.Length + 1)
+                    $restored += Restore-Arquivo $mf.FullName (Join-Path $liveMem $rel) '' "$daCopia/memory/$($rel.Replace('\', '/'))"
                 }
                 if ($restored -gt 0) {
                     Write-Host "  Restaurado: ~/.claude/projects/$encodedProj/memory ($restored arquivos)" -ForegroundColor Green

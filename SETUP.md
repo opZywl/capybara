@@ -285,7 +285,9 @@ Cada PC anota em `~/.claude/capybara-enviados.txt` o SHA-256 do que mandou e do 
 - Os dois mudaram: o `sync` manda o daqui, e o do outro PC fica no historico do Git.
 - Skill, agente ou comando que estava na nota e sumiu daqui: sai da copia.
 
-PC novo ou formatado nao tem a nota, entao nao apaga nada. Sem ela, um arquivo que ja apareceu no historico do `capybara-memory` conta como antigo.
+PC novo ou formatado nao tem a nota, entao nao apaga nada. Sem ela, um arquivo daqui so conta como antigo se esse mesmo conteudo ja esteve nesse mesmo lugar no historico do `capybara-memory`.
+
+Se o `git add`, o commit ou o push falham, o `sync` avisa na tela e grava `ERRO` no `logs/sync.log`. No widget aparece `envio parado`.
 
 Cada maquina aparece no commit message: `sync: (memoria) [NOME-DO-PC] atualiza...`.
 
