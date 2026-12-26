@@ -237,7 +237,7 @@ Ativado por `setup.cmd` via `git config core.hooksPath hooks`. Roda em todo `git
 - SSH public blobs (`ssh-rsa AAAA...`, `ssh-ed25519 AAAA...`)
 - OpenAI keys (`sk-...`)
 - Anthropic keys (`sk-ant-...`)
-- GitHub tokens (`ghp_, gho_, ghs_, ghu_, ghr_`)
+- GitHub tokens (`ghp_, gho_, ghs_, ghu_, ghr_, github_pat_`)
 - Slack tokens (`xox[bpars]-...`)
 - AWS keys (`AKIA...`)
 - URLs com credenciais inline (`postgres://user:pass@...`, mongodb, mysql, redis, amqp)

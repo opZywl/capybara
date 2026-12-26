@@ -37,7 +37,7 @@ declare -A PATTERNS=(
     ["SSH_PUB_BLOB"]='ssh-(rsa|ed25519|dss) [A-Za-z0-9+/]{50,}'
     ["OPENAI_KEY"]='\bsk-(proj-|svcacct-)?[A-Za-z0-9_-]{20,}'
     ["ANTHROPIC_KEY"]='\bsk-ant-(api|admin|sid)[A-Za-z0-9_-]{20,}'
-    ["GH_TOKEN"]='\bgh[pousr]_[A-Za-z0-9]{20,}'
+    ["GH_TOKEN"]='\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}'
     ["SLACK_TOKEN"]='\bxox[bpars]-[A-Za-z0-9-]{10,}'
     ["AWS_KEY_ID"]='\bAKIA[0-9A-Z]{16}'
     ["URL_CREDS"]='(postgres|postgresql|mongodb|mysql|redis|amqp|amqps)://[^/[:space:]]+:[^@[:space:]]+@'
@@ -49,7 +49,7 @@ FILTRO=(
     -e 'ssh-(rsa|ed25519|dss) [A-Za-z0-9+/]{50,}'
     -e 'sk-(proj-|svcacct-)?[A-Za-z0-9_-]{20,}'
     -e 'sk-ant-(api|admin|sid)[A-Za-z0-9_-]{20,}'
-    -e 'gh[pousr]_[A-Za-z0-9]{20,}'
+    -e '(gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}'
     -e 'xox[bpars]-[A-Za-z0-9-]{10,}'
     -e 'AKIA[0-9A-Z]{16}'
     -e '(postgres|postgresql|mongodb|mysql|redis|amqp|amqps)://[^/[:space:]]+:[^@[:space:]]+@'
@@ -101,7 +101,6 @@ filtrar_lote() {
 
 while IFS= read -r file; do
     [[ -z "$file" ]] && continue
-    [[ ! -f "$file" ]] && continue
 
     # Allowlist de docs que descrevem os proprios patterns
     # (exemplo de saida do hook, lista de padroes detectados, etc.)

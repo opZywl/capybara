@@ -6,6 +6,11 @@ que vale é o commit.
 
 ## Sem versão ainda (main)
 
+### Segurança: a trava que segura senhas antes do commit
+
+- Pega também o token novo do GitHub, que começa com `github_pat_`, e o segredo de
+  um arquivo que você já apagou do disco mas ainda ia no commit.
+
 ### Corrigido: capybara em pasta com acento, `&`, `^`, `!` ou `%` no nome
 
 - Com acento, `^` ou `%`, os comandos não rodavam fora da pasta dele.

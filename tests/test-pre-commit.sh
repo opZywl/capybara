@@ -90,6 +90,7 @@ bloqueia "chave publica longa" SSH_PUB_BLOB "k.pub" "ssh-ed25519 ${B64} eu@maqui
 bloqueia "chave OpenAI" OPENAI_KEY "a.env" "OPENAI=sk-proj-$(rep x 24)"
 bloqueia "chave Anthropic" ANTHROPIC_KEY "b.env" "KEY=sk-ant-api03-$(rep y 30)"
 bloqueia "token GitHub" GH_TOKEN "c.txt" "ghp_$(rep Z 36)"
+bloqueia "token fino do GitHub" GH_TOKEN "c2.txt" "github_pat_11$(rep Z 20)_$(rep Y 59)"
 bloqueia "token Slack" SLACK_TOKEN "d.txt" "xoxb-$(rep 1 10)-$(rep q 12)"
 bloqueia "chave AWS" AWS_KEY_ID "e.txt" "id=AKIA$(rep Q 16)"
 bloqueia "URL com senha" URL_CREDS "f.txt" "${ESQ}://usuario:senha@host:5432/db"
@@ -166,7 +167,7 @@ novo_repo
 poe "apagado.txt" "AKIA$(rep H 16)"
 rm -f "${R}/apagado.txt"
 roda
-check "staged mas apagado da arvore: sai com 0" test "$EC" -eq 0
+check "staged mas apagado da arvore: sai com 1" test "$EC" -eq 1
 
 novo_repo
 printf 'PNG\0\0\0id=AKIA%s\0fim\n' "$(rep J 16)" > "${R}/img.bin"
