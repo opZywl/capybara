@@ -376,7 +376,7 @@ app.whenReady().then(async () => {
          const ms = item.querySelectorAll('.acs-m')
          return ms.length === 3 &&
                 ms[0].querySelector('.acs-lbl').textContent === '5h' &&
-                /^\\d{2}:\\d{2} · /.test(ms[0].querySelector('.acs-when').textContent) &&
+                /^(\\d{2}\\/\\d{2} )?\\d{2}:\\d{2} · /.test(ms[0].querySelector('.acs-when').textContent) &&
                 ms[1].querySelector('.acs-lbl').textContent === '7d' &&
                 ms[2].classList.contains('modelo') &&
                 ms[2].querySelector('.acs-lbl').textContent === 'Fable'
