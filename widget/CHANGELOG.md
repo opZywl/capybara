@@ -21,8 +21,7 @@ que vale é o commit.
 
 ### Corrigido: acentos no painel de comandos
 
-- A saída aparecia com letras quebradas, como em "configura��o". Agora chega
-  inteira.
+- As palavras com acento apareciam quebradas na saída. Agora chegam inteiras.
 
 ### Corrigido: o atalho com OneDrive
 
