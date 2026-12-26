@@ -16,6 +16,7 @@ const check = (nome, ok, extra) => results.push(`${ok ? 'PASS  ' : 'FALHOU'}  ${
 const semRuido = (base) =>
   new Proxy(base, { get: (alvo, chave) => (chave in alvo ? alvo[chave] : () => {}) })
 
+let puxou = null
 function monta() {
   const reg = { visivel: true, saiu: 0, bandejas: 0, menu: [], ouvintes: {}, ipc: {} }
   const janela = semRuido({
@@ -67,7 +68,9 @@ function monta() {
       on: (canal, fn) => {
         reg.ipc[canal] = fn
       },
-      handle() {},
+      handle: (canal, fn) => {
+        reg.ipc[canal] = fn
+      },
     },
     screen: {
       getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
@@ -84,6 +87,7 @@ function monta() {
   Module._load = function (pedido) {
     if (pedido === 'electron') return electronFake
     if (pedido === './autostart') return semRuido({ instalado: () => true, noDesktop: () => true })
+    if (pedido === './git') return semRuido({ pull: async () => puxou })
     if (pedido === './swap') {
       return semRuido({
         temContas: () => false,
@@ -138,10 +142,21 @@ let barrado3 = false
 r3.ouvintes.close({ preventDefault: () => (barrado3 = true) })
 check('pedido de encerrar do sistema nao e barrado', barrado3 === false)
 
-check('o teste escreve na pasta temporaria, nao no ~/.capybara de verdade', fs.existsSync(path.join(dados, 'capybara', 'erros.log')))
-fs.rmSync(dados, { recursive: true, force: true })
+async function atualiza(resposta) {
+  puxou = { ok: true, ...resposta }
+  return (await r3.ipc['capy-action']({}, 'auto-atualizar', {})).texto
+}
+;(async () => {
+  const veio = await atualiza({ mudou: true, texto: '2 commit(s) novos' })
+  check('versao nova do capybara: ensina a sair de verdade, porque o X so esconde', /Sair no ícone da bandeja.*rode capybara\.cmd\.$/s.test(veio), veio)
+  const nada = await atualiza({ mudou: false, texto: 'ja estava atualizado' })
+  check('sem versao nova, nao manda fechar nada', nada === 'ja estava atualizado', nada)
 
-console.log(results.join('\n'))
-const falhas = results.filter((x) => x.startsWith('FALHOU')).length
-console.log(`\n${results.length - falhas}/${results.length} passaram`)
-process.exit(falhas ? 1 : 0)
+  check('o teste escreve na pasta temporaria, nao no ~/.capybara de verdade', fs.existsSync(path.join(dados, 'capybara', 'erros.log')))
+  fs.rmSync(dados, { recursive: true, force: true })
+
+  console.log(results.join('\n'))
+  const falhas = results.filter((x) => x.startsWith('FALHOU')).length
+  console.log(`\n${results.length - falhas}/${results.length} passaram`)
+  process.exit(falhas ? 1 : 0)
+})()

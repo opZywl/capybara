@@ -751,10 +751,12 @@ ipcMain.handle('capy-action', async (_e, action, payload) => {
     }
     if (action === 'auto-atualizar') {
       const r = await git.pull(capy.repoRoot())
+      const sair = config.fecharVaiPraBandeja === false ? 'feche o widget' : 'clique em Sair no ícone da bandeja (o X só esconde)'
+      const abrir = app.isPackaged ? 'capybara.cmd --build' : 'capybara.cmd'
       return {
         ok: r.ok,
-        message: r.ok ? `capybara: ${r.texto}` : `nao deu: ${r.texto}`,
-        texto: `${r.texto}\n\nSe vieram commits novos, feche e abra o capybara.\nSe alguma dependencia mudou, rode capybara.cmd.`,
+        message: r.ok ? `capybara: ${r.texto}` : `não deu: ${r.texto}`,
+        texto: r.mudou || r.atencao || r.stash ? `${r.texto}\n\nPara usar a versão nova, ${sair} e rode ${abrir}.` : r.texto,
       }
     }
     if (action === 'erros') {
