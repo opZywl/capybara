@@ -54,6 +54,22 @@ jobs:
           chmod +x tests/run-all.sh
           bash tests/run-all.sh
 
+  windows:
+    name: Windows (${{ matrix.parte }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ['1/4', '2/4', '3/4', '4/4']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Test suite (PowerShell)
+        shell: cmd
+        run: tests\run-all.cmd -Parte ${{ matrix.parte }}
+
   harness-matrix:
     runs-on: ubuntu-latest
     name: Manifest (${{ matrix.harness }})
